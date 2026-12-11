@@ -53,13 +53,14 @@
         <div class="grid grid-cols-2 gap-2.5 text-xs">
           <div>
             <label class="font-semibold text-slate-500 dark:text-slate-400 block mb-1">วันที่</label>
-            <input id="req-date" type="date" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+            <input id="req-date" type="date" onchange="renderClientSlots()" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
           </div>
           <div>
             <label class="font-semibold text-slate-500 dark:text-slate-400 block mb-1">เวลา</label>
             <input id="req-time" type="time" value="10:00" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
           </div>
         </div>
+        <div id="client-open-slots" class="space-y-1.5 text-xs"></div>
         <button onclick="submitBooking()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
           ส่งคำขอทำนัดเทรน
         </button>
@@ -89,7 +90,7 @@
     function toggleTheme() { applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark'); }
     applyTheme(localStorage.getItem('pt_theme') || 'light');
 
-    let state = { clients: [], bills: [], appointments: [] };
+    let state = { clients: [], bills: [], appointments: [], availability: [] };
     const fmtTHB = (n) => '฿' + Number(n).toLocaleString('th-TH');
     const thaiMonthsShort = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
     function todayISO() {
@@ -121,6 +122,47 @@
         : state.clients.map(c => `<option value="${c.id}">คุณ${c.name}</option>`).join('');
       if (prev && state.clients.some(c => c.id === prev)) sel.value = prev;
       renderClient();
+      renderClientSlots();
+    }
+
+    function pickClientSlot(time) {
+      document.getElementById('req-time').value = time;
+      renderClientSlots();
+    }
+
+    function renderClientSlots() {
+      const box = document.getElementById('client-open-slots');
+      if (!box) return;
+      const date = document.getElementById('req-date').value;
+      const selectedTime = document.getElementById('req-time').value;
+      const slots = (state.availability || []).filter(s => s.date === date).sort((a, b) => a.start_time.localeCompare(b.start_time));
+      if (slots.length === 0) {
+        box.innerHTML = `<div class="text-[11px] text-slate-400">โค้ชยังไม่ได้กำหนดตารางคิววันนี้ สามารถระบุเวลาที่สะดวกด้านบนเพื่อส่งคำขอได้</div>`;
+        return;
+      }
+      const dayAppts = state.appointments.filter(a => a.date === date && a.status !== 'rejected');
+      const openSlots = slots.filter(s => s.is_open === 1);
+      if (openSlots.length === 0) {
+        box.innerHTML = `<div class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-300 font-semibold text-center">วันนี้โค้ชปิดรับคิวทั้งหมด กรุณาเลือกวันอื่นครับ</div>`;
+        return;
+      }
+      box.innerHTML = `
+        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">คิวว่างที่โค้ชเปิดรับ (${fmtThaiDate(date)}):</div>
+        <div class="flex flex-wrap gap-1.5">
+          ${slots.map(s => {
+            const booked = dayAppts.some(a => a.time === s.start_time);
+            const label = s.end_time ? `${s.start_time}-${s.end_time}` : `${s.start_time} น.`;
+            if (s.is_open !== 1) {
+              return `<span class="px-2.5 py-1.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-400 line-through">${label} (ปิด)</span>`;
+            }
+            if (booked) {
+              return `<span class="px-2.5 py-1.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-400">${label} (เต็ม)</span>`;
+            }
+            const active = selectedTime === s.start_time;
+            return `<button type="button" onclick="pickClientSlot('${s.start_time}')" class="px-2.5 py-1.5 rounded-lg font-bold transition cursor-pointer ${active ? 'bg-blue-600 text-white shadow-sm' : 'bg-white dark:bg-slate-900 border border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40'}">${label}</button>`;
+          }).join('')}
+        </div>
+      `;
     }
 
     function renderClient() {

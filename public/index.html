@@ -111,23 +111,57 @@
                 <div>อา</div><div>จ</div><div>อ</div><div>พ</div><div>พฤ</div><div>ศ</div><div>ส</div>
               </div>
               <div id="cal-grid" class="grid grid-cols-7 gap-1.5"></div>
-              <div class="flex items-center gap-4 pt-1 text-xs text-slate-500 dark:text-slate-400">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-slate-500 dark:text-slate-400">
                 <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-blue-600"></span> ยืนยันแล้ว</span>
                 <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span> รอยืนยัน</span>
                 <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> เซ็นรับแล้ว</span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full border-2 border-teal-500"></span> เปิดคิวว่าง</span>
               </div>
             </div>
 
-            <!-- Selected Day Schedule -->
-            <div class="lg:col-span-5 p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-              <div class="flex items-center justify-between gap-2">
-                <div>
-                  <div class="text-xs text-slate-500 dark:text-slate-400">นัดหมายประจำวันที่</div>
-                  <div id="cal-selected-date" class="text-sm font-black text-slate-900 dark:text-white">-</div>
+            <!-- Selected Day Schedule & Availability -->
+            <div class="lg:col-span-5 space-y-4">
+              <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400">นัดหมายประจำวันที่</div>
+                    <div id="cal-selected-date" class="text-sm font-black text-slate-900 dark:text-white">-</div>
+                  </div>
+                  <button onclick="openNewApptModal(selectedDate)" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">+ ลงนัดวันนี้</button>
                 </div>
-                <button onclick="openNewApptModal(selectedDate)" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">+ ลงนัดวันนี้</button>
+                <div id="cal-day-list" class="space-y-2.5"></div>
               </div>
-              <div id="cal-day-list" class="space-y-2.5"></div>
+
+              <!-- Trainer Open/Close Availability Card -->
+              <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-sm font-black text-slate-900 dark:text-white">🕐 เปิด-ปิดคิวว่างประจำวัน</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400">ลงเวลาได้อย่างอิสระ หรือกดเปิด/ปิดคิวให้ลูกค้าเห็น</div>
+                  </div>
+                  <span id="av-count-badge" class="px-2 py-0.5 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-xs font-bold shrink-0">เปิด 0 คิว</span>
+                </div>
+
+                <!-- Flexible Custom Time Input -->
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <input id="av-start" type="time" value="09:00" class="flex-1 min-w-[96px] px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold" title="เวลาเริ่ม" />
+                  <span class="text-slate-400">ถึง</span>
+                  <input id="av-end" type="time" value="10:00" class="flex-1 min-w-[96px] px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold" title="เวลาจบ (ไม่บังคับ)" />
+                  <button onclick="addAvailSlot()" class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold cursor-pointer shrink-0">+ เพิ่มคิว</button>
+                </div>
+
+                <!-- Quick Presets & Bulk Open/Close -->
+                <div class="flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                  <button onclick="addAvailPreset('morning')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/50 text-slate-700 dark:text-slate-200 cursor-pointer">+ เช้า (07-11)</button>
+                  <button onclick="addAvailPreset('afternoon')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/50 text-slate-700 dark:text-slate-200 cursor-pointer">+ บ่าย (13-17)</button>
+                  <button onclick="addAvailPreset('evening')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/50 text-slate-700 dark:text-slate-200 cursor-pointer">+ เย็น (17-21)</button>
+                  <button onclick="setDayAvailOpen(true)" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 cursor-pointer">เปิดทั้งหมด</button>
+                  <button onclick="setDayAvailOpen(false)" class="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 cursor-pointer">ปิดทั้งวัน</button>
+                </div>
+
+                <!-- Slots List -->
+                <div id="av-day-list" class="space-y-2"></div>
+              </div>
             </div>
           </div>
         </section>
@@ -304,7 +338,7 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
     const _now = new Date();
-    let state = { packages: [], clients: [], bills: [], appointments: [] };
+    let state = { packages: [], clients: [], bills: [], appointments: [], availability: [] };
     let calYear = _now.getFullYear(), calMonth = _now.getMonth();
     let selectedDate = todayISO();
     let clientFilter = 'all';
@@ -373,13 +407,15 @@
       for (let d = 1; d <= daysInMonth; d++) {
         const ds = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
         const dayAppts = state.appointments.filter(a => a.date === ds);
+        const hasOpenSlot = (state.availability || []).some(s => s.date === ds && s.is_open === 1);
         const isSel = ds === selectedDate;
         const dots = dayAppts.slice(0, 3).map(a => {
           const color = isSel ? 'bg-white' : (a.status === 'confirmed' ? 'bg-blue-600' : a.status === 'requested' ? 'bg-amber-500' : 'bg-emerald-500');
           return `<span class="w-1.5 h-1.5 rounded-full ${color}"></span>`;
         }).join('');
+        const openRing = !isSel && hasOpenSlot ? 'ring-1 ring-teal-500/70' : '';
         html += `
-          <button onclick="selectDay('${ds}')" class="h-12 rounded-xl flex flex-col items-center justify-center gap-1 text-xs font-semibold transition cursor-pointer ${isSel ? 'bg-blue-600 text-white font-black shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-700'}">
+          <button onclick="selectDay('${ds}')" class="h-12 rounded-xl flex flex-col items-center justify-center gap-1 text-xs font-semibold transition cursor-pointer ${isSel ? 'bg-blue-600 text-white font-black shadow-sm' : `bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-700 ${openRing}`}">
             <span>${d}</span>
             <div class="flex gap-0.5 h-1.5">${dots}</div>
           </button>
@@ -405,6 +441,94 @@
               </div>
             `;
           }).join('');
+
+      renderAvailability();
+    }
+
+    function renderAvailability() {
+      const slots = (state.availability || []).filter(s => s.date === selectedDate).sort((a, b) => a.start_time.localeCompare(b.start_time));
+      const openCount = slots.filter(s => s.is_open === 1).length;
+      document.getElementById('av-count-badge').textContent = `เปิด ${openCount} / ${slots.length} คิว`;
+      const dayAppts = state.appointments.filter(a => a.date === selectedDate && a.status !== 'rejected');
+
+      document.getElementById('av-day-list').innerHTML = slots.length === 0
+        ? `<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-400 text-center">ยังไม่ได้กำหนดคิวว่างในวันนี้ (เพิ่มเวลาด้านบนหรือกดปุ่มลัดได้เลย)</div>`
+        : slots.map(s => {
+            const booked = dayAppts.some(a => a.time === s.start_time);
+            const timeLabel = s.end_time ? `${s.start_time} - ${s.end_time} น.` : `${s.start_time} น.`;
+            const isOpen = s.is_open === 1;
+            return `
+              <div class="p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${isOpen ? 'bg-teal-50/60 dark:bg-teal-950/20 border-teal-200 dark:border-teal-800/60' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 opacity-75'}">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2 h-2 rounded-full shrink-0 ${booked ? 'bg-blue-600' : isOpen ? 'bg-teal-500' : 'bg-slate-400'}"></span>
+                  <span class="font-bold text-slate-900 dark:text-white">${timeLabel}</span>
+                  ${booked
+                    ? `<span class="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-[10px] font-bold">มีนัดแล้ว</span>`
+                    : isOpen
+                      ? `<span class="text-teal-700 dark:text-teal-300 text-[11px] font-semibold">เปิดรับคิว</span>`
+                      : `<span class="text-slate-400 text-[11px] font-semibold">ปิดคิว</span>`}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button onclick="toggleAvailSlot('${s.id}', ${isOpen ? 0 : 1})" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer transition ${isOpen ? 'bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-200 hover:bg-rose-50 hover:text-rose-600' : 'bg-teal-600 text-white hover:bg-teal-700'}">
+                    ${isOpen ? 'ปิดคิว' : 'เปิดคิว'}
+                  </button>
+                  <button onclick="deleteAvailSlot('${s.id}')" class="px-2 py-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer" title="ลบคิวนี้">✕</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+    }
+
+    async function addAvailSlot() {
+      const start_time = document.getElementById('av-start').value;
+      const end_time = document.getElementById('av-end').value;
+      if (!start_time) { showToast('กรุณาระบุเวลาเริ่ม'); return; }
+      await fetch('/api/availability', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: selectedDate, start_time, end_time })
+      });
+      await loadState();
+      showToast(`เปิดคิวว่าง ${start_time}${end_time ? ' - ' + end_time : ''} น. แล้ว`);
+    }
+
+    async function addAvailPreset(period) {
+      const presets = {
+        morning: [{ start_time: '07:00', end_time: '08:00' }, { start_time: '08:30', end_time: '09:30' }, { start_time: '10:00', end_time: '11:00' }],
+        afternoon: [{ start_time: '13:00', end_time: '14:00' }, { start_time: '14:30', end_time: '15:30' }, { start_time: '16:00', end_time: '17:00' }],
+        evening: [{ start_time: '17:30', end_time: '18:30' }, { start_time: '19:00', end_time: '20:00' }, { start_time: '20:30', end_time: '21:30' }]
+      };
+      await fetch('/api/availability', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: selectedDate, slots: presets[period] })
+      });
+      await loadState();
+      showToast('เพิ่มคิวว่างตามช่วงเวลาเรียบร้อย');
+    }
+
+    async function setDayAvailOpen(isOpen) {
+      const slots = (state.availability || []).filter(s => s.date === selectedDate);
+      if (slots.length === 0) { showToast('ยังไม่มีรายการคิวในวันนี้'); return; }
+      await fetch('/api/availability', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set_day_open', date: selectedDate, is_open: isOpen })
+      });
+      await loadState();
+      showToast(isOpen ? 'เปิดรับคิวทั้งหมดของวันนี้แล้ว' : 'ปิดรับคิวทั้งวันเรียบร้อย');
+    }
+
+    async function toggleAvailSlot(id, nextOpen) {
+      await fetch(`/api/availability/${id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_open: nextOpen })
+      });
+      await loadState();
+      showToast(nextOpen ? 'เปิดรับคิวแล้ว' : 'ปิดคิวเรียบร้อย');
+    }
+
+    async function deleteAvailSlot(id) {
+      await fetch(`/api/availability/${id}`, { method: 'DELETE' });
+      await loadState();
+      showToast('ลบคิวออกจากตารางแล้ว');
     }
 
     function setClientFilter(f) {

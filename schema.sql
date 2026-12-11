@@ -33,6 +33,15 @@ CREATE TABLE IF NOT EXISTS appointments (
   checked_in_at TEXT DEFAULT ''
 );
 
+CREATE TABLE IF NOT EXISTS availability_slots (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  start_time TEXT NOT NULL,
+  end_time TEXT DEFAULT '',
+  is_open INTEGER NOT NULL DEFAULT 1,
+  note TEXT DEFAULT ''
+);
+
 INSERT OR IGNORE INTO packages (id, name, sessions, price) VALUES
   ('p1', 'PT 10 ครั้ง', 10, 12000),
   ('p2', 'PT 20 ครั้ง (ประหยัด)', 20, 21000),
