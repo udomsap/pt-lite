@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PT LITE — ระบบจัดการเทรนเนอร์ (พร้อมใช้งานจริง)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+  </script>
+  <style>
+    canvas { touch-action: none; }
+    @media print {
+      body * { visibility: hidden; }
+      #bill-print-area, #bill-print-area * { visibility: visible; }
+      #bill-print-area { position: fixed; inset: 0; padding: 24px; background: white; color: black; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased transition-colors duration-200 m-0 p-0">
+
+  <div class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- DESKTOP SIDEBAR -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shrink-0">
+      <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black text-sm shadow-md shadow-blue-600/25">PT</div>
+        <div>
+          <div class="text-sm font-black tracking-wide text-slate-900 dark:text-white">PT LITE</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">Trainer Workspace</div>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1 text-xs font-semibold">
+        <button onclick="switchTab('calendar')" data-tab="calendar" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer bg-blue-600 text-white">
+          <span>📅 ตารางนัด (ปฏิทิน)</span>
+          <span id="badge-req-desk" class="hidden px-1.5 py-0.5 rounded-full bg-white text-blue-600 text-xs font-black">0</span>
+        </button>
+        <button onclick="switchTab('checkin')" data-tab="checkin" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <span>✍️ เซ็นรับ & ตัดครั้ง</span>
+          <span id="badge-chk-desk" class="hidden px-1.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-xs font-bold">0</span>
+        </button>
+        <button onclick="switchTab('clients')" data-tab="clients" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <span>👥 ลูกค้า & เช็กคอร์ส</span>
+          <span id="badge-low-desk" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-bold">0</span>
+        </button>
+        <button onclick="switchTab('packages')" data-tab="packages" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <span>🧾 แพ็คเกจ & บิล</span>
+        </button>
+        <div class="pt-4 mt-4 border-t border-slate-200 dark:border-slate-800">
+          <div class="px-3 pb-1.5 text-xs text-slate-400 uppercase tracking-wider">ลิงก์สำหรับลูกค้า</div>
+          <a href="/client" target="_blank" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition">
+            <span>📱 เปิดหน้าลูกค้า (/client)</span>
+            <span>↗</span>
+          </a>
+        </div>
+      </nav>
+
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+        <button onclick="openSellModal()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer shadow-sm">
+          + ขายแพ็คเกจ / ออกบิล
+        </button>
+        <button onclick="openNewApptModal()" class="w-full py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer">
+          + ลงนัดเทรนใหม่
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN AREA -->
+    <div class="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
+      <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="lg:hidden w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-black text-xs shrink-0">PT</div>
+          <h1 id="page-title" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">ตารางนัด (ปฏิทิน)</h1>
+        </div>
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- Dark / Light Mode Toggle -->
+          <button id="theme-toggle" onclick="toggleTheme()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer" title="สลับโหมดมืด/สว่าง">
+            🌙<span class="hidden sm:inline"> โหมดมืด</span>
+          </button>
+          <button onclick="openModal('add-client-modal')" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer">
+            + ลูกค้า
+          </button>
+          <button onclick="openSellModal()" class="lg:hidden px-2.5 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold cursor-pointer">
+            + ออกบิล
+          </button>
+        </div>
+      </header>
+
+      <div id="toast" class="hidden fixed bottom-20 lg:bottom-5 right-4 z-50 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-xl"></div>
+
+      <main class="flex-1 p-4 sm:p-6 max-w-5xl w-full mx-auto space-y-5">
+
+        <!-- ==================== VIEW 1: CALENDAR SCHEDULE ==================== -->
+        <section id="view-calendar" class="space-y-5">
+          <!-- Pending Requests Banner -->
+          <div id="requests-box" class="hidden p-4 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 space-y-2.5">
+            <div class="text-xs font-bold text-blue-700 dark:text-blue-300">🔔 คำขอทำนัดเทรนใหม่จากลูกค้า (รอยืนยัน)</div>
+            <div id="requests-list" class="space-y-2"></div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <!-- Monthly Calendar -->
+            <div class="lg:col-span-7 p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <button onclick="changeMonth(-1)" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold cursor-pointer">‹ เดือนก่อน</button>
+                <div id="cal-month-label" class="text-sm font-black text-slate-900 dark:text-white"></div>
+                <button onclick="changeMonth(1)" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold cursor-pointer">เดือนถัดไป ›</button>
+              </div>
+              <div class="grid grid-cols-7 gap-1 text-center text-xs text-slate-400 font-semibold">
+                <div>อา</div><div>จ</div><div>อ</div><div>พ</div><div>พฤ</div><div>ศ</div><div>ส</div>
+              </div>
+              <div id="cal-grid" class="grid grid-cols-7 gap-1.5"></div>
+              <div class="flex items-center gap-4 pt-1 text-xs text-slate-500 dark:text-slate-400">
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-blue-600"></span> ยืนยันแล้ว</span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span> รอยืนยัน</span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> เซ็นรับแล้ว</span>
+              </div>
+            </div>
+
+            <!-- Selected Day Schedule -->
+            <div class="lg:col-span-5 p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400">นัดหมายประจำวันที่</div>
+                  <div id="cal-selected-date" class="text-sm font-black text-slate-900 dark:text-white">-</div>
+                </div>
+                <button onclick="openNewApptModal(selectedDate)" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">+ ลงนัดวันนี้</button>
+              </div>
+              <div id="cal-day-list" class="space-y-2.5"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 2: SIGNATURE CHECK-IN ==================== -->
+        <section id="view-checkin" class="hidden space-y-5">
+          <div class="space-y-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900 dark:text-white">คิวที่รอเซ็นรับหลังเทรนเสร็จ</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">กดที่คิวลูกค้าเพื่อให้เซ็นชื่อบนหน้าจอและตัด 1 ครั้งลงฐานข้อมูลทันที</p>
+            </div>
+            <div id="checkin-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          </div>
+
+          <div class="space-y-2.5 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <h2 class="text-sm font-bold text-slate-700 dark:text-slate-300">ประวัติการเซ็นรับ & ตัดครั้งล่าสุด</h2>
+            <div id="done-list" class="space-y-2"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 3: CLIENTS & RENEWAL ALERTS ==================== -->
+        <section id="view-clients" class="hidden space-y-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="client-search" type="text" oninput="renderAll()" placeholder="ค้นหาชื่อลูกค้า..." class="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs focus:outline-none focus:border-blue-600" />
+            <div class="flex gap-1.5 text-xs">
+              <button onclick="setClientFilter('all')" id="flt-all" class="px-3 py-2 rounded-xl bg-blue-600 text-white font-semibold cursor-pointer">ทั้งหมด</button>
+              <button onclick="setClientFilter('low')" id="flt-low" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer">ใกล้หมด (≤ 2)</button>
+            </div>
+          </div>
+          <div id="clients-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </section>
+
+        <!-- ==================== VIEW 4: PACKAGES & BILLS ==================== -->
+        <section id="view-packages" class="hidden space-y-5">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold text-slate-900 dark:text-white">แพ็คเกจเทรน</h2>
+              <button onclick="openModal('pkg-modal')" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold hover:border-blue-600 cursor-pointer">+ เพิ่มแพ็คเกจ</button>
+            </div>
+            <div id="pkg-list" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+          </div>
+
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold text-slate-900 dark:text-white">บิล / ใบเสร็จทั้งหมด</h2>
+              <button onclick="openSellModal()" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold cursor-pointer">+ ออกบิลใหม่</button>
+            </div>
+            <div id="bills-list" class="space-y-2"></div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- MOBILE BOTTOM NAVIGATION -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 text-xs">
+      <button onclick="switchTab('calendar')" data-tab="calendar" class="mob-item py-2 flex flex-col items-center gap-0.5 text-blue-600 font-bold cursor-pointer"><span>📅</span><span>ปฏิทิน</span></button>
+      <button onclick="switchTab('checkin')" data-tab="checkin" class="mob-item py-2 flex flex-col items-center gap-0.5 text-slate-500 cursor-pointer"><span>✍️</span><span>เซ็นรับ</span></button>
+      <button onclick="switchTab('clients')" data-tab="clients" class="mob-item py-2 flex flex-col items-center gap-0.5 text-slate-500 cursor-pointer"><span>👥</span><span>ลูกค้า</span></button>
+      <button onclick="switchTab('packages')" data-tab="packages" class="mob-item py-2 flex flex-col items-center gap-0.5 text-slate-500 cursor-pointer"><span>🧾</span><span>บิล</span></button>
+      <a href="/client" target="_blank" class="py-2 flex flex-col items-center gap-0.5 text-slate-500"><span>📱</span><span>หน้าลูกค้า ↗</span></a>
+    </nav>
+  </div>
+
+  <!-- MODALS -->
+  <div id="sig-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
+      <div class="flex justify-between items-center"><h3 class="text-sm font-black">✍️ เซ็นรับหลังเทรนเสร็จ</h3><button onclick="closeModal('sig-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
+      <div id="sig-info" class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"></div>
+      <div class="space-y-1.5">
+        <div class="flex justify-between font-semibold"><span>ลายเซ็นลูกค้า:</span><button onclick="clearSig()" class="text-blue-600 dark:text-blue-400 underline cursor-pointer">ล้างลายเซ็น</button></div>
+        <canvas id="sig-canvas" width="380" height="150" class="w-full h-36 rounded-xl border-2 border-dashed border-slate-300 bg-white cursor-crosshair"></canvas>
+      </div>
+      <div class="flex gap-2 justify-end pt-1">
+        <button onclick="closeModal('sig-modal')" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer">ยกเลิก</button>
+        <button onclick="confirmSigAndDeduct()" class="px-5 py-2 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">ยืนยันลายเซ็น & ตัด 1 ครั้ง</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="sig-view-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
+      <div class="flex justify-between items-center"><h3 class="text-sm font-black">หลักฐานลายเซ็นรับเซสชัน</h3><button onclick="closeModal('sig-view-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
+      <div id="sig-view-meta" class="text-slate-500 dark:text-slate-400"></div>
+      <img id="sig-view-img" class="w-full h-36 object-contain rounded-xl border border-slate-200 bg-white" alt="ลายเซ็นลูกค้า" />
+    </div>
+  </div>
+
+  <div id="sell-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
+      <div class="flex justify-between items-center"><h3 class="text-sm font-black">ขายแพ็คเกจ & ออกบิล</h3><button onclick="closeModal('sell-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
+      <div><label class="text-slate-500 font-semibold block mb-1">ลูกค้า</label><select id="sell-client" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select></div>
+      <div><label class="text-slate-500 font-semibold block mb-1">แพ็คเกจ</label><select id="sell-pkg" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select></div>
+      <div class="flex gap-2 justify-end pt-2">
+        <button onclick="closeModal('sell-modal')" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer">ยกเลิก</button>
+        <button onclick="confirmSell()" class="px-5 py-2 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">บันทึก & ออกบิล</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pkg-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
+      <div class="flex justify-between items-center"><h3 class="text-sm font-black">เพิ่มแพ็คเกจใหม่</h3><button onclick="closeModal('pkg-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
+      <input id="np-name" type="text" placeholder="ชื่อแพ็คเกจ เช่น PT 15 ครั้ง" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+      <div class="grid grid-cols-2 gap-2">
+        <input id="np-sessions" type="number" placeholder="จำนวนครั้ง" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        <input id="np-price" type="number" placeholder="ราคา (บาท)" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+      </div>
+      <div class="flex gap-2 justify-end pt-1">
+        <button onclick="closeModal('pkg-modal')" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer">ยกเลิก</button>
+        <button onclick="confirmAddPkg()" class="px-5 py-2 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="add-client-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
+      <div class="flex justify-between items-center"><h3 class="text-sm font-black">เพิ่มลูกค้าใหม่</h3><button onclick="closeModal('add-client-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
+      <input id="nc-name" type="text" placeholder="ชื่อลูกค้า เช่น มายด์" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+      <input id="nc-phone" type="text" placeholder="เบอร์โทร (ไม่บังคับ)" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+      <div class="flex gap-2 justify-end pt-1">
+        <button onclick="closeModal('add-client-modal')" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer">ยกเลิก</button>
+        <button onclick="confirmAddClient()" class="px-5 py-2 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">เพิ่มลูกค้า</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="new-appt-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
+      <div class="flex justify-between items-center"><h3 class="text-sm font-black">ลงนัดเทรนใหม่</h3><button onclick="closeModal('new-appt-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
+      <select id="na-client" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
+      <div class="grid grid-cols-2 gap-2">
+        <input id="na-date" type="date" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        <input id="na-time" type="time" value="10:00" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+      </div>
+      <div class="flex gap-2 justify-end pt-1">
+        <button onclick="closeModal('new-appt-modal')" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer">ยกเลิก</button>
+        <button onclick="confirmNewAppt()" class="px-5 py-2 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">บันทึกนัด</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="bill-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
+      <div id="bill-print-area" class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2">
+        <div class="flex justify-between font-black text-sm border-b border-slate-300 dark:border-slate-600 pb-2"><span>บิลรับเงิน / ใบเสร็จ</span><span id="bill-id" class="font-mono text-blue-600 dark:text-blue-400"></span></div>
+        <div id="bill-content" class="space-y-1.5"></div>
+      </div>
+      <div class="flex gap-2 justify-end">
+        <button onclick="closeModal('bill-modal')" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer">ปิด</button>
+        <button onclick="window.print()" class="px-5 py-2 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">พิมพ์ / เซฟ PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== THEME TOGGLE (LIGHT DEFAULT) ====================
+    function applyTheme(theme) {
+      const isDark = theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      document.getElementById('theme-toggle').innerHTML = isDark
+        ? '☀️<span class="hidden sm:inline"> โหมดสว่าง</span>'
+        : '🌙<span class="hidden sm:inline"> โหมดมืด</span>';
+      localStorage.setItem('pt_theme', theme);
+    }
+    function toggleTheme() {
+      applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+    }
+    applyTheme(localStorage.getItem('pt_theme') || 'light');
+
+    // ==================== APP STATE ====================
+    function todayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    const _now = new Date();
+    let state = { packages: [], clients: [], bills: [], appointments: [] };
+    let calYear = _now.getFullYear(), calMonth = _now.getMonth();
+    let selectedDate = todayISO();
+    let clientFilter = 'all';
+
+    const thaiMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+    const thaiMonthsShort = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+    function fmtThaiDate(iso, short = false) {
+      if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso || '-';
+      const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+      const mName = short ? thaiMonthsShort[m - 1] : thaiMonths[m - 1];
+      return `${d} ${mName} ${y + 543}`;
+    }
+    const fmtTHB = (n) => '฿' + Number(n).toLocaleString('th-TH');
+    const getClient = (id) => state.clients.find(c => c.id === id);
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    const titles = { calendar: 'ตารางนัด (ปฏิทิน)', checkin: 'เซ็นรับ & ตัดครั้ง', clients: 'ลูกค้า & เช็กคอร์ส', packages: 'แพ็คเกจ & บิล' };
+
+    function switchTab(tab) {
+      ['calendar', 'checkin', 'clients', 'packages'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.getElementById('page-title').textContent = titles[tab];
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer bg-blue-600 text-white'
+          : 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800';
+      });
+      document.querySelectorAll('.mob-item').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'mob-item py-2 flex flex-col items-center gap-0.5 text-blue-600 font-bold cursor-pointer'
+          : 'mob-item py-2 flex flex-col items-center gap-0.5 text-slate-500 cursor-pointer';
+      });
+    }
+
+    async function loadState() {
+      const res = await fetch('/api/state');
+      state = await res.json();
+      renderAll();
+    }
+
+    function changeMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderCalendar();
+    }
+    function selectDay(ds) { selectedDate = ds; renderCalendar(); }
+
+    function renderCalendar() {
+      document.getElementById('cal-month-label').textContent = `${thaiMonths[calMonth]} ${calYear + 543}`;
+      const firstDay = new Date(calYear, calMonth, 1).getDay();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      let html = '';
+      for (let i = 0; i < firstDay; i++) html += `<div></div>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ds = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dayAppts = state.appointments.filter(a => a.date === ds);
+        const isSel = ds === selectedDate;
+        const dots = dayAppts.slice(0, 3).map(a => {
+          const color = isSel ? 'bg-white' : (a.status === 'confirmed' ? 'bg-blue-600' : a.status === 'requested' ? 'bg-amber-500' : 'bg-emerald-500');
+          return `<span class="w-1.5 h-1.5 rounded-full ${color}"></span>`;
+        }).join('');
+        html += `
+          <button onclick="selectDay('${ds}')" class="h-12 rounded-xl flex flex-col items-center justify-center gap-1 text-xs font-semibold transition cursor-pointer ${isSel ? 'bg-blue-600 text-white font-black shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-700'}">
+            <span>${d}</span>
+            <div class="flex gap-0.5 h-1.5">${dots}</div>
+          </button>
+        `;
+      }
+      document.getElementById('cal-grid').innerHTML = html;
+
+      document.getElementById('cal-selected-date').textContent = fmtThaiDate(selectedDate);
+      const list = state.appointments.filter(a => a.date === selectedDate).sort((a, b) => a.time.localeCompare(b.time));
+      document.getElementById('cal-day-list').innerHTML = list.length === 0
+        ? `<div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-400 text-center">ไม่มีนัดหมายในวันนี้</div>`
+        : list.map(a => {
+            const c = getClient(a.client_id);
+            const badge = a.status === 'confirmed' ? `<span class="text-blue-600 dark:text-blue-400 font-bold">ยืนยันแล้ว</span>` : a.status === 'requested' ? `<span class="text-amber-600 dark:text-amber-400 font-bold">รอยืนยัน</span>` : `<span class="text-emerald-600 dark:text-emerald-400 font-bold">✓ เซ็นรับแล้ว</span>`;
+            return `
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs">
+                <div><div class="font-bold text-slate-900 dark:text-white">${a.time} น. — คุณ${c ? c.name : '-'}</div><div class="text-slate-500 dark:text-slate-400">${c ? c.pkg_name : '-'} · ${badge}</div></div>
+                ${a.status === 'requested'
+                  ? `<button onclick="updateApptStatus('${a.id}','confirmed')" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold cursor-pointer">ยืนยัน</button>`
+                  : a.status === 'confirmed'
+                    ? `<button onclick="switchTab('checkin')" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 font-semibold cursor-pointer">ไปหน้าเซ็น →</button>`
+                    : ''}
+              </div>
+            `;
+          }).join('');
+    }
+
+    function setClientFilter(f) {
+      clientFilter = f;
+      document.getElementById('flt-all').className = f === 'all' ? 'px-3 py-2 rounded-xl bg-blue-600 text-white font-semibold cursor-pointer' : 'px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer';
+      document.getElementById('flt-low').className = f === 'low' ? 'px-3 py-2 rounded-xl bg-blue-600 text-white font-semibold cursor-pointer' : 'px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer';
+      renderAll();
+    }
+
+    function renderAll() {
+      const cPlaceholder = state.clients.length === 0
+        ? '<option value="">-- ยังไม่มีลูกค้า กรุณาเพิ่มลูกค้าก่อน --</option>'
+        : '<option value="">-- เลือกลูกค้า --</option>';
+      const cOpts = cPlaceholder + state.clients.map(c => `<option value="${c.id}">คุณ${c.name} (เหลือ ${c.total_sessions - c.used_sessions} ครั้ง)</option>`).join('');
+      ['sell-client', 'na-client'].forEach(id => {
+        const el = document.getElementById(id);
+        const prev = el.value;
+        el.innerHTML = cOpts;
+        if (prev && state.clients.some(c => c.id === prev)) el.value = prev;
+      });
+      const pkgPlaceholder = state.packages.length === 0
+        ? '<option value="">-- ยังไม่มีแพ็คเกจ กรุณาเพิ่มแพ็คเกจก่อน --</option>'
+        : '<option value="">-- เลือกแพ็คเกจ --</option>';
+      document.getElementById('sell-pkg').innerHTML = pkgPlaceholder + state.packages.map(p => `<option value="${p.id}">${p.name} — ${fmtTHB(p.price)}</option>`).join('');
+
+      const confirmed = state.appointments.filter(a => a.status === 'confirmed');
+      const requested = state.appointments.filter(a => a.status === 'requested');
+      const done = state.appointments.filter(a => a.status === 'done');
+      const lowClients = state.clients.filter(c => (c.total_sessions - c.used_sessions) <= 2);
+
+      const bReq = document.getElementById('badge-req-desk'); bReq.textContent = requested.length; bReq.classList.toggle('hidden', requested.length === 0);
+      const bChk = document.getElementById('badge-chk-desk'); bChk.textContent = confirmed.length; bChk.classList.toggle('hidden', confirmed.length === 0);
+      const bLow = document.getElementById('badge-low-desk'); bLow.textContent = lowClients.length; bLow.classList.toggle('hidden', lowClients.length === 0);
+
+      document.getElementById('requests-box').classList.toggle('hidden', requested.length === 0);
+      document.getElementById('requests-list').innerHTML = requested.map(a => {
+        const c = getClient(a.client_id);
+        return `
+          <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div><strong class="text-slate-900 dark:text-white">คุณ${c ? c.name : '-'}</strong> ขอนัดวันที่ <strong class="text-blue-600 dark:text-blue-400">${fmtThaiDate(a.date, true)} · ${a.time} น.</strong></div>
+            <div class="flex gap-1.5">
+              <button onclick="updateApptStatus('${a.id}','confirmed')" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold cursor-pointer">ยืนยันนัด</button>
+              <button onclick="updateApptStatus('${a.id}','rejected')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">ปฏิเสธ</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      renderCalendar();
+
+      document.getElementById('checkin-list').innerHTML = confirmed.length === 0
+        ? `<div class="col-span-2 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">ยังไม่มีคิวที่รอเซ็นรับ</div>`
+        : confirmed.map(a => {
+            const c = getClient(a.client_id);
+            const rem = c ? c.total_sessions - c.used_sessions : 0;
+            return `
+              <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div><div class="text-xs font-bold text-blue-600 dark:text-blue-400">${fmtThaiDate(a.date, true)} · ${a.time} น.</div><div class="text-base font-bold mt-0.5">คุณ${c ? c.name : '-'}</div><div class="text-xs text-slate-500">${c ? c.pkg_name : '-'}</div></div>
+                  <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${rem <= 2 ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300' : 'bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300'}">เหลือ ${rem} ครั้ง</span>
+                </div>
+                <button onclick="openSigModal('${a.id}')" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">✍️ เซ็นรับ & ตัด 1 ครั้ง</button>
+              </div>
+            `;
+          }).join('');
+
+      document.getElementById('done-list').innerHTML = done.length === 0
+        ? `<div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400">ยังไม่มีประวัติการเซ็นรับ</div>`
+        : done.slice(0, 8).map(a => {
+            const c = getClient(a.client_id);
+            return `
+              <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+                <div><strong>คุณ${c ? c.name : '-'}</strong> · ${fmtThaiDate(a.date, true)} (${a.time} น.) <span class="text-emerald-600 dark:text-emerald-400 font-semibold">✓ เซ็นรับแล้ว</span></div>
+                ${a.signature_data ? `<button onclick="viewSig('${a.id}')" class="text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer">ดูลายเซ็น</button>` : ''}
+              </div>
+            `;
+          }).join('');
+
+      const q = (document.getElementById('client-search')?.value || '').trim().toLowerCase();
+      const filtered = state.clients.filter(c => c.name.toLowerCase().includes(q) && (clientFilter === 'all' || (c.total_sessions - c.used_sessions) <= 2));
+      document.getElementById('clients-list').innerHTML = filtered.length === 0
+        ? `<div class="col-span-2 p-6 rounded-2xl bg-white dark:bg-slate-900 text-xs text-slate-400 text-center">ไม่พบลูกค้า</div>`
+        : filtered.map(c => {
+            const rem = c.total_sessions - c.used_sessions;
+            const pct = Math.min(100, Math.round((c.used_sessions / Math.max(1, c.total_sessions)) * 100));
+            return `
+              <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border ${rem <= 2 ? 'border-amber-400 dark:border-amber-500/60' : 'border-slate-200 dark:border-slate-800'} shadow-sm space-y-3">
+                <div class="flex justify-between items-start gap-2">
+                  <div><div class="font-bold text-sm">คุณ${c.name}</div><div class="text-xs text-slate-500">${c.pkg_name} · หมดอายุ ${fmtThaiDate(c.expiry, true)}</div></div>
+                  <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${rem <= 2 ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300' : 'bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300'}">เหลือ ${rem}/${c.total_sessions}</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full ${rem <= 2 ? 'bg-amber-500' : 'bg-blue-600'}" style="width:${pct}%"></div></div>
+                <div class="flex justify-between items-center pt-1 text-xs">
+                  <span class="${rem <= 2 ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400'}">${rem <= 2 ? '⚠ ควรเตือนซื้อคอร์สเพิ่ม' : 'สถานะปกติ'}</span>
+                  <button onclick="openSellModal('${c.id}')" class="px-3 py-1 rounded-lg bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 hover:bg-blue-600 hover:text-white font-semibold transition cursor-pointer">ต่อคอร์ส</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      document.getElementById('pkg-list').innerHTML = state.packages.length === 0
+        ? `<div class="sm:col-span-3 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">ยังไม่มีแพ็คเกจเทรน กด "+ เพิ่มแพ็คเกจ" เพื่อเริ่มต้น</div>`
+        : state.packages.map(p => `
+        <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
+          <div class="font-bold text-sm">${p.name}</div>
+          <div class="text-xs text-slate-500">${p.sessions} ครั้ง</div>
+          <div class="text-lg font-black text-blue-600 dark:text-blue-400 pt-1">${fmtTHB(p.price)}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('bills-list').innerHTML = state.bills.length === 0
+        ? `<div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">ยังไม่มีบิล / ใบเสร็จ</div>`
+        : state.bills.map(b => {
+        const c = getClient(b.client_id);
+        return `
+          <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap justify-between items-center gap-2 text-xs">
+            <div><strong>${b.id} · คุณ${c ? c.name : '-'}</strong> — ${b.pkg_name}<div class="text-slate-500">วันที่ ${fmtThaiDate(b.date, true)} · <strong class="text-blue-600 dark:text-blue-400">${fmtTHB(b.amount)}</strong></div></div>
+            <button onclick="openBill('${b.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white font-semibold transition cursor-pointer">ดูบิล / PDF</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // SIGNATURE PAD
+    let activeSigApptId = null, isDrawingSig = false;
+    const sigCanvas = document.getElementById('sig-canvas');
+    const sigCtx = sigCanvas.getContext('2d');
+    function getSigPos(e) {
+      const r = sigCanvas.getBoundingClientRect();
+      return { x: ((e.touches ? e.touches[0].clientX : e.clientX) - r.left) * (sigCanvas.width / r.width), y: ((e.touches ? e.touches[0].clientY : e.clientY) - r.top) * (sigCanvas.height / r.height) };
+    }
+    function startSig(e) { if (e.touches) e.preventDefault(); isDrawingSig = true; const p = getSigPos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); sigCtx.strokeStyle = '#0F172A'; sigCtx.lineWidth = 2.5; sigCtx.lineCap = 'round'; }
+    function moveSig(e) { if (!isDrawingSig) return; if (e.touches) e.preventDefault(); const p = getSigPos(e); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); }
+    sigCanvas.addEventListener('mousedown', startSig); sigCanvas.addEventListener('mousemove', moveSig); window.addEventListener('mouseup', () => isDrawingSig = false);
+    sigCanvas.addEventListener('touchstart', startSig, { passive: false }); sigCanvas.addEventListener('touchmove', moveSig, { passive: false }); window.addEventListener('touchend', () => isDrawingSig = false);
+    function clearSig() { sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height); }
+
+    function openSigModal(apptId) {
+      activeSigApptId = apptId;
+      const a = state.appointments.find(x => x.id === apptId);
+      const c = getClient(a.client_id);
+      document.getElementById('sig-info').innerHTML = `<strong>ลูกค้า:</strong> คุณ${c.name} · นัด ${a.date} เวลา ${a.time} น.<br/>หลังเซ็นรับจะตัด 1 ครั้ง (คงเหลือ <strong>${c.total_sessions - c.used_sessions - 1}/${c.total_sessions} ครั้ง</strong>)`;
+      clearSig();
+      openModal('sig-modal');
+    }
+
+    async function confirmSigAndDeduct() {
+      const signature_data = sigCanvas.toDataURL('image/png');
+      await fetch(`/api/appointments/${activeSigApptId}/checkin`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signature_data }) });
+      closeModal('sig-modal'); await loadState(); showToast('บันทึกลายเซ็น & ตัด 1 ครั้งเรียบร้อย');
+    }
+
+    function viewSig(apptId) {
+      const a = state.appointments.find(x => x.id === apptId);
+      const c = getClient(a.client_id);
+      document.getElementById('sig-view-meta').textContent = `ลูกค้า: คุณ${c ? c.name : '-'} · วันที่ ${a.date} เวลา ${a.time} น.`;
+      document.getElementById('sig-view-img').src = a.signature_data;
+      openModal('sig-view-modal');
+    }
+
+    async function updateApptStatus(id, status) {
+      await fetch(`/api/appointments/${id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      await loadState(); showToast(status === 'confirmed' ? 'ยืนยันนัดหมายแล้ว' : 'ปฏิเสธคำขอนัดแล้ว');
+    }
+
+    function openSellModal(cid) { if (cid) document.getElementById('sell-client').value = cid; openModal('sell-modal'); }
+    async function confirmSell() {
+      const client_id = document.getElementById('sell-client').value;
+      const package_id = document.getElementById('sell-pkg').value;
+      if (!client_id) { showToast('กรุณาเลือกลูกค้าก่อนออกบิล'); return; }
+      if (!package_id) { showToast('กรุณาเลือกแพ็คเกจก่อนออกบิล'); return; }
+      await fetch('/api/bills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id, package_id }) });
+      closeModal('sell-modal'); await loadState(); showToast('ออกบิลและเพิ่มจำนวนครั้งเรียบร้อย');
+    }
+
+    async function confirmAddPkg() {
+      const name = document.getElementById('np-name').value.trim(), sessions = document.getElementById('np-sessions').value, price = document.getElementById('np-price').value;
+      if (!name || !sessions || !price) return;
+      await fetch('/api/packages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, sessions, price }) });
+      document.getElementById('np-name').value = ''; closeModal('pkg-modal'); await loadState(); showToast('เพิ่มแพ็คเกจใหม่แล้ว');
+    }
+
+    async function confirmAddClient() {
+      const name = document.getElementById('nc-name').value.trim(), phone = document.getElementById('nc-phone').value.trim();
+      if (!name) return;
+      await fetch('/api/clients', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, phone }) });
+      document.getElementById('nc-name').value = ''; closeModal('add-client-modal'); await loadState(); showToast(`เพิ่มลูกค้าคุณ${name} แล้ว`);
+    }
+
+    function openNewApptModal(ds) {
+      document.getElementById('na-date').value = ds || selectedDate || todayISO();
+      openModal('new-appt-modal');
+    }
+    async function confirmNewAppt() {
+      const client_id = document.getElementById('na-client').value;
+      const date = document.getElementById('na-date').value;
+      if (!client_id) { showToast('กรุณาเลือกลูกค้าก่อนลงนัด'); return; }
+      if (!date) { showToast('กรุณาเลือกวันที่นัดหมาย'); return; }
+      await fetch('/api/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id, date, time: document.getElementById('na-time').value, status: 'confirmed' }) });
+      selectedDate = date; closeModal('new-appt-modal'); await loadState(); showToast('ลงนัดหมายใหม่แล้ว');
+    }
+
+    function openBill(billId) {
+      const b = state.bills.find(x => x.id === billId);
+      const c = getClient(b.client_id);
+      document.getElementById('bill-id').textContent = b.id;
+      document.getElementById('bill-content').innerHTML = `
+        <div><strong>วันที่:</strong> ${fmtThaiDate(b.date)}</div>
+        <div><strong>ลูกค้า:</strong> คุณ${c ? c.name : '-'}</div>
+        <div><strong>รายการ:</strong> ${b.pkg_name}</div>
+        <div class="pt-2 border-t border-slate-300 dark:border-slate-600 flex justify-between font-black text-sm"><span>ยอดชำระสุทธิ</span><span class="text-blue-600 dark:text-blue-400">${fmtTHB(b.amount)}</span></div>
+      `;
+      openModal('bill-modal');
+    }
+
+    loadState();
+  </script>
+</body>
+</html>
