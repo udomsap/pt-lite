@@ -6,76 +6,110 @@
   <title>PT LITE — หน้าลูกค้า (เช็กคอร์ส & ขอนัด)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>tailwind.config = { darkMode: 'class' };</script>
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased transition-colors duration-200 m-0 p-0">
   <div class="max-w-md mx-auto min-h-screen flex flex-col bg-white dark:bg-slate-900 shadow-xl border-x border-slate-200 dark:border-slate-800">
-    <!-- Top Bar -->
-    <header class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 space-y-3">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-black text-xs">PT</div>
-          <div>
-            <div class="text-sm font-black">PT LITE</div>
-            <div class="text-xs text-slate-500 dark:text-slate-400">หน้าลูกค้า (พร้อมใช้กับ LINE LIFF)</div>
-          </div>
-        </div>
-        <div class="flex items-center gap-2">
-          <button id="theme-toggle" onclick="toggleTheme()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer">🌙</button>
-          <a href="/" class="text-xs text-blue-600 dark:text-blue-400 font-semibold hover:underline">หน้าโค้ช</a>
-        </div>
-      </div>
 
-      <div>
-        <label class="text-xs text-slate-500 dark:text-slate-400 block mb-1">เลือกบัญชีลูกค้า:</label>
-        <select id="client-select" onchange="renderClient()" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold"></select>
+    <!-- Top Bar (No client switcher, No trainer link!) -->
+    <header class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black text-sm shrink-0">PT</div>
+        <div class="min-w-0">
+          <div id="header-name" class="text-base font-black truncate">PT LITE</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 truncate">พอร์ทัลส่วนตัวสำหรับสมาชิก</div>
+        </div>
       </div>
+      <button id="theme-toggle" onclick="toggleTheme()" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm flex items-center justify-center cursor-pointer shrink-0" title="สลับโหมดมืด/สว่าง">🌙</button>
     </header>
 
-    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-xl"></div>
+    <div id="toast" class="hidden fixed bottom-5 right-5 left-5 sm:left-auto z-50 px-4 py-3 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-xl text-center"></div>
 
-    <main class="p-5 space-y-5 flex-1">
+    <!-- STATE 1: LOADING -->
+    <section id="view-loading" class="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-3">
+      <div class="w-10 h-10 rounded-full border-4 border-blue-600 border-t-transparent animate-spin"></div>
+      <div class="text-sm font-bold text-slate-600 dark:text-slate-300">กำลังตรวจสอบสิทธิ์ผ่าน LINE...</div>
+    </section>
+
+    <!-- STATE 2: LIFF NOT CONFIGURED / ERROR -->
+    <section id="view-setup" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4">
+      <div class="w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-300 flex items-center justify-center text-2xl">🔐</div>
+      <div class="space-y-1.5">
+        <h2 id="setup-title" class="text-base font-black">ต้องเข้าผ่าน LINE LIFF</h2>
+        <p id="setup-desc" class="text-sm text-slate-500 dark:text-slate-400">เพื่อความปลอดภัยของข้อมูลส่วนตัว กรุณาเปิดหน้านี้ผ่านเมนู LINE Official Account ของโค้ชครับ</p>
+      </div>
+    </section>
+
+    <!-- STATE 3: FIRST-TIME PHONE LINKING -->
+    <section id="view-link" class="hidden flex-1 p-6 flex flex-col justify-center space-y-5">
+      <div class="text-center space-y-2">
+        <img id="line-avatar" class="hidden w-16 h-16 rounded-full mx-auto border-2 border-blue-500 object-cover" alt="LINE Profile" />
+        <h2 class="text-lg font-black">ยินดีต้อนรับ <span id="line-display-name"></span></h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">กรอกเบอร์โทรศัพท์ที่ลงทะเบียนไว้กับโค้ช เพื่อผูกบัญชี LINE ของคุณ (ทำครั้งเดียว)</p>
+      </div>
+      <div class="space-y-3">
+        <input id="link-phone" type="tel" placeholder="เช่น 089-333-4444" class="w-full h-12 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base font-bold text-center focus:outline-none focus:border-blue-600" />
+        <button id="btn-link" onclick="submitPhoneLink()" class="w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold cursor-pointer shadow-sm">
+          ยืนยันและผูกบัญชี LINE
+        </button>
+      </div>
+      <p id="link-error" class="hidden text-xs text-rose-500 font-semibold text-center"></p>
+    </section>
+
+    <!-- STATE 4: AUTHENTICATED OWN-DATA PORTAL -->
+    <main id="view-portal" class="hidden p-5 space-y-5 flex-1">
       <!-- Balance Card -->
       <div class="p-5 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 text-white text-center space-y-2 shadow-lg shadow-blue-600/20">
-        <div class="text-xs text-blue-100">จำนวนครั้งคงเหลือของคุณ</div>
+        <div class="text-xs text-blue-100 font-medium">จำนวนครั้งคงเหลือของคุณ</div>
         <div id="c-rem" class="text-4xl font-black">-</div>
         <div id="c-pkg" class="text-xs text-blue-100">-</div>
-        <div class="w-full h-2 rounded-full bg-white/20 overflow-hidden mt-2">
-          <div id="c-bar" class="h-full bg-white" style="width:0%"></div>
+        <div class="w-full h-2.5 rounded-full bg-white/20 overflow-hidden mt-2">
+          <div id="c-bar" class="h-full bg-white transition-all" style="width:0%"></div>
         </div>
         <div id="c-alert" class="hidden pt-2 text-xs font-bold text-amber-200">
           ⚠ คอร์สใกล้หมดแล้ว แจ้งโค้ชเพื่อต่อแพ็คเกจได้เลยครับ
         </div>
       </div>
 
-      <!-- Booking Form -->
-      <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
-        <div class="text-xs font-black text-blue-600 dark:text-blue-400 uppercase tracking-wider">📅 ขอทำนัดเทรนใหม่</div>
-        <div class="grid grid-cols-2 gap-2.5 text-xs">
-          <div>
-            <label class="font-semibold text-slate-500 dark:text-slate-400 block mb-1">วันที่</label>
-            <input id="req-date" type="date" onchange="renderClientSlots()" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+      <!-- Upgraded Natural Top-to-Bottom Booking Flow -->
+      <div class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-4">
+        <div class="text-sm font-black text-blue-600 dark:text-blue-400">📅 ขอทำนัดเทรนใหม่</div>
+
+        <!-- Step 1: Full-width Date -->
+        <div>
+          <label class="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1.5">1. เลือกวันที่ต้องการเทรน</label>
+          <input id="req-date" type="date" onchange="renderClientSlots()" class="w-full h-11 px-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-bold" />
+        </div>
+
+        <!-- Step 2: 3-Col Open Slots Grid -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-slate-500 dark:text-slate-400">2. เลือกเวลาที่โค้ชเปิดว่าง</label>
+            <button type="button" onclick="toggleCustomTime()" class="text-xs text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer">ระบุเวลาอื่นเอง</button>
           </div>
-          <div>
-            <label class="font-semibold text-slate-500 dark:text-slate-400 block mb-1">เวลา</label>
-            <input id="req-time" type="time" value="10:00" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+          <div id="client-open-slots"></div>
+
+          <div id="custom-time-box" class="hidden pt-1">
+            <label class="text-xs text-slate-500 dark:text-slate-400 block mb-1">ระบุเวลาที่ต้องการ (นอกตาราง):</label>
+            <input id="req-time" type="time" value="10:00" class="w-full h-11 px-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-bold" />
           </div>
         </div>
-        <div id="client-open-slots" class="space-y-1.5 text-xs"></div>
-        <button onclick="submitBooking()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
+
+        <button onclick="submitBooking()" class="w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold cursor-pointer shadow-sm">
           ส่งคำขอทำนัดเทรน
         </button>
       </div>
 
-      <!-- Upcoming Appointments -->
-      <div class="space-y-2">
-        <div class="text-xs font-bold text-slate-700 dark:text-slate-300">ตารางนัดของฉัน</div>
-        <div id="c-appts" class="space-y-2 text-xs"></div>
+      <!-- Own Upcoming Appointments -->
+      <div class="space-y-2.5">
+        <div class="text-sm font-bold text-slate-700 dark:text-slate-300">ตารางนัดของฉัน</div>
+        <div id="c-appts" class="space-y-2 text-sm"></div>
       </div>
 
-      <!-- Bills -->
-      <div class="space-y-2">
-        <div class="text-xs font-bold text-slate-700 dark:text-slate-300">ประวัติบิลของฉัน</div>
-        <div id="c-bills" class="space-y-1.5 text-xs"></div>
+      <!-- Own Bills -->
+      <div class="space-y-2.5 pb-4">
+        <div class="text-sm font-bold text-slate-700 dark:text-slate-300">ประวัติบิลของฉัน</div>
+        <div id="c-bills" class="space-y-2 text-sm"></div>
       </div>
     </main>
   </div>
@@ -90,7 +124,6 @@
     function toggleTheme() { applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark'); }
     applyTheme(localStorage.getItem('pt_theme') || 'light');
 
-    let state = { clients: [], bills: [], appointments: [], availability: [] };
     const fmtTHB = (n) => '฿' + Number(n).toLocaleString('th-TH');
     const thaiMonthsShort = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
     function todayISO() {
@@ -104,6 +137,16 @@
     }
     document.getElementById('req-date').value = todayISO();
 
+    let accessToken = '';
+    let portalData = { client: null, appointments: [], bills: [], availability: [], booked_slots: [] };
+    let selectedSlotTime = '';
+
+    function showSection(name) {
+      ['loading', 'setup', 'link', 'portal'].forEach(s => {
+        document.getElementById('view-' + s).classList.toggle('hidden', s !== name);
+      });
+    }
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
@@ -112,117 +155,183 @@
       el._t = setTimeout(() => el.classList.add('hidden'), 3000);
     }
 
-    async function load() {
-      const res = await fetch('/api/state');
-      state = await res.json();
-      const sel = document.getElementById('client-select');
-      const prev = sel.value;
-      sel.innerHTML = state.clients.length === 0
-        ? '<option value="">-- ยังไม่มีบัญชีลูกค้าในระบบ --</option>'
-        : state.clients.map(c => `<option value="${c.id}">คุณ${c.name}</option>`).join('');
-      if (prev && state.clients.some(c => c.id === prev)) sel.value = prev;
-      renderClient();
+    async function initLiffApp() {
+      try {
+        const cfgRes = await fetch('/api/config');
+        const cfg = await cfgRes.json();
+        if (!cfg.liff_id) {
+          document.getElementById('setup-title').textContent = 'ยังไม่ได้ตั้งค่า LINE LIFF ID';
+          document.getElementById('setup-desc').textContent = 'กรุณาเพิ่ม Environment Variable ชื่อ LIFF_ID ใน Cloudflare Pages Settings ก่อนเปิดใช้งานหน้าลูกค้าครับ';
+          showSection('setup');
+          return;
+        }
+
+        await liff.init({ liffId: cfg.liff_id });
+        if (!liff.isLoggedIn()) {
+          liff.login();
+          return;
+        }
+        accessToken = liff.getAccessToken();
+        await loadClientData();
+      } catch (err) {
+        document.getElementById('setup-title').textContent = 'ไม่สามารถเชื่อมต่อ LINE LIFF ได้';
+        document.getElementById('setup-desc').textContent = 'กรุณาเปิดลิงก์นี้ผ่านแอป LINE หรือตรวจสอบการตั้งค่า LIFF ID ครับ';
+        showSection('setup');
+      }
+    }
+
+    async function loadClientData() {
+      const res = await fetch('/api/client-data', {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+      if (!res.ok) {
+        showSection('setup');
+        return;
+      }
+      const data = await res.json();
+      if (!data.linked) {
+        const p = data.line_profile || {};
+        document.getElementById('line-display-name').textContent = p.displayName ? `คุณ${p.displayName}` : '';
+        if (p.pictureUrl) {
+          const av = document.getElementById('line-avatar');
+          av.src = p.pictureUrl;
+          av.classList.remove('hidden');
+        }
+        showSection('link');
+        return;
+      }
+
+      portalData = data;
+      renderPortal();
       renderClientSlots();
+      showSection('portal');
+    }
+
+    async function submitPhoneLink() {
+      const phone = document.getElementById('link-phone').value.trim();
+      const errEl = document.getElementById('link-error');
+      errEl.classList.add('hidden');
+      if (!phone) {
+        errEl.textContent = 'กรุณากรอกเบอร์โทรศัพท์';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      const res = await fetch('/api/client-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ phone })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.error || 'ไม่สามารถผูกบัญชีได้';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      showToast('ผูกบัญชี LINE เรียบร้อยแล้ว!');
+      await loadClientData();
+    }
+
+    function renderPortal() {
+      const c = portalData.client;
+      if (!c) return;
+      document.getElementById('header-name').textContent = `คุณ${c.name}`;
+
+      const rem = c.total_sessions - c.used_sessions;
+      const pct = Math.min(100, Math.round((c.used_sessions / Math.max(1, c.total_sessions)) * 100));
+      document.getElementById('c-rem').innerHTML = `${rem} <span class="text-base font-normal text-blue-100">/ ${c.total_sessions} ครั้ง</span>`;
+      document.getElementById('c-pkg').textContent = `${c.pkg_name} · หมดอายุ ${fmtThaiDate(c.expiry)}`;
+      document.getElementById('c-bar').style.width = pct + '%';
+      document.getElementById('c-alert').classList.toggle('hidden', rem > 2);
+
+      const appts = (portalData.appointments || []).filter(a => a.status !== 'done' && a.status !== 'rejected');
+      document.getElementById('c-appts').innerHTML = appts.length === 0
+        ? `<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-400">ยังไม่มีนัดที่กำลังจะถึง</div>`
+        : appts.map(a => `
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border-l-4 ${a.status === 'confirmed' ? 'border-emerald-500' : 'border-amber-500'} flex justify-between items-center">
+              <strong>${fmtThaiDate(a.date)} · ${a.time} น.</strong>
+              <span class="text-xs font-bold ${a.status === 'confirmed' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">
+                ${a.status === 'confirmed' ? '✓ ยืนยันแล้ว' : '⏳ รอโค้ชยืนยัน'}
+              </span>
+            </div>
+          `).join('');
+
+      const bills = portalData.bills || [];
+      document.getElementById('c-bills').innerHTML = bills.length === 0
+        ? `<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-400">ยังไม่มีประวัติบิล</div>`
+        : bills.map(b => `
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex justify-between items-center">
+              <span class="text-xs sm:text-sm"><strong>${b.id}</strong> · ${b.pkg_name} (${fmtThaiDate(b.date)})</span>
+              <strong class="text-blue-600 dark:text-blue-400">${fmtTHB(b.amount)}</strong>
+            </div>
+          `).join('');
+    }
+
+    function toggleCustomTime() {
+      document.getElementById('custom-time-box').classList.toggle('hidden');
     }
 
     function pickClientSlot(time) {
+      selectedSlotTime = time;
       document.getElementById('req-time').value = time;
       renderClientSlots();
     }
 
     function renderClientSlots() {
       const box = document.getElementById('client-open-slots');
-      if (!box) return;
       const date = document.getElementById('req-date').value;
-      const selectedTime = document.getElementById('req-time').value;
-      const slots = (state.availability || []).filter(s => s.date === date).sort((a, b) => a.start_time.localeCompare(b.start_time));
+      const slots = (portalData.availability || []).filter(s => s.date === date).sort((a, b) => a.start_time.localeCompare(b.start_time));
       if (slots.length === 0) {
-        box.innerHTML = `<div class="text-[11px] text-slate-400">โค้ชยังไม่ได้กำหนดตารางคิววันนี้ สามารถระบุเวลาที่สะดวกด้านบนเพื่อส่งคำขอได้</div>`;
+        document.getElementById('custom-time-box').classList.remove('hidden');
+        box.innerHTML = `<div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-400">โค้ชยังไม่ได้กำหนดตารางคิววันนี้ สามารถระบุเวลาที่สะดวกด้านล่างได้เลยครับ</div>`;
         return;
       }
-      const dayAppts = state.appointments.filter(a => a.date === date && a.status !== 'rejected');
       const openSlots = slots.filter(s => s.is_open === 1);
       if (openSlots.length === 0) {
-        box.innerHTML = `<div class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-300 font-semibold text-center">วันนี้โค้ชปิดรับคิวทั้งหมด กรุณาเลือกวันอื่นครับ</div>`;
+        box.innerHTML = `<div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-300 text-xs font-bold text-center">วันนี้โค้ชปิดรับคิวทั้งหมด กรุณาเลือกวันอื่นครับ</div>`;
         return;
       }
+      const bookedList = (portalData.booked_slots || []).filter(b => b.date === date);
       box.innerHTML = `
-        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">คิวว่างที่โค้ชเปิดรับ (${fmtThaiDate(date)}):</div>
-        <div class="flex flex-wrap gap-1.5">
+        <div class="grid grid-cols-3 gap-2">
           ${slots.map(s => {
-            const booked = dayAppts.some(a => a.time === s.start_time);
-            const label = s.end_time ? `${s.start_time}-${s.end_time}` : `${s.start_time} น.`;
+            const booked = bookedList.some(b => b.time === s.start_time);
+            const label = s.end_time ? `${s.start_time}–${s.end_time}` : `${s.start_time} น.`;
             if (s.is_open !== 1) {
-              return `<span class="px-2.5 py-1.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-400 line-through">${label} (ปิด)</span>`;
+              return `<div class="h-11 rounded-xl bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-xs text-slate-400 line-through">${s.start_time} (ปิด)</div>`;
             }
             if (booked) {
-              return `<span class="px-2.5 py-1.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-400">${label} (เต็ม)</span>`;
+              return `<div class="h-11 rounded-xl bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-xs text-slate-400">${s.start_time} (เต็ม)</div>`;
             }
-            const active = selectedTime === s.start_time;
-            return `<button type="button" onclick="pickClientSlot('${s.start_time}')" class="px-2.5 py-1.5 rounded-lg font-bold transition cursor-pointer ${active ? 'bg-blue-600 text-white shadow-sm' : 'bg-white dark:bg-slate-900 border border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40'}">${label}</button>`;
+            const active = selectedSlotTime === s.start_time;
+            return `
+              <button type="button" onclick="pickClientSlot('${s.start_time}')" class="h-11 rounded-xl font-bold text-xs sm:text-sm transition cursor-pointer ${active ? 'bg-blue-600 text-white shadow-sm' : 'bg-white dark:bg-slate-900 border border-teal-400 dark:border-teal-700 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40'}">
+                ${label}
+              </button>
+            `;
           }).join('')}
         </div>
       `;
     }
 
-    function renderClient() {
-      const cid = document.getElementById('client-select').value;
-      const c = state.clients.find(x => x.id === cid);
-      if (!c) {
-        document.getElementById('c-rem').textContent = '-';
-        document.getElementById('c-pkg').textContent = 'ยังไม่มีข้อมูลคอร์ส';
-        document.getElementById('c-bar').style.width = '0%';
-        document.getElementById('c-alert').classList.add('hidden');
-        document.getElementById('c-appts').innerHTML = `<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-slate-400">ยังไม่มีนัดที่กำลังจะถึง</div>`;
-        document.getElementById('c-bills').innerHTML = `<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-slate-400">ยังไม่มีประวัติบิล</div>`;
+    async function submitBooking() {
+      const date = document.getElementById('req-date').value;
+      const time = selectedSlotTime || document.getElementById('req-time').value;
+      if (!date || !time) { showToast('กรุณาเลือกวันที่และเวลาที่ต้องการนัด'); return; }
+      const res = await fetch('/api/client-book', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ date, time })
+      });
+      if (!res.ok) {
+        const d = await res.json();
+        showToast(d.error || 'ส่งคำขอไม่สำเร็จ');
         return;
       }
-      const rem = c.total_sessions - c.used_sessions;
-      const pct = Math.min(100, Math.round((c.used_sessions / Math.max(1, c.total_sessions)) * 100));
-
-      document.getElementById('c-rem').innerHTML = `${rem} <span class="text-sm font-normal text-blue-100">/ ${c.total_sessions} ครั้ง</span>`;
-      document.getElementById('c-pkg').textContent = `${c.pkg_name} · หมดอายุ ${fmtThaiDate(c.expiry)}`;
-      document.getElementById('c-bar').style.width = pct + '%';
-      document.getElementById('c-alert').classList.toggle('hidden', rem > 2);
-
-      const appts = state.appointments.filter(a => a.client_id === cid && a.status !== 'done');
-      document.getElementById('c-appts').innerHTML = appts.length === 0
-        ? `<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-slate-400">ยังไม่มีนัดที่กำลังจะถึง</div>`
-        : appts.map(a => `
-            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border-l-4 ${a.status === 'confirmed' ? 'border-emerald-500' : 'border-amber-500'} flex justify-between">
-              <strong>${fmtThaiDate(a.date)} · ${a.time} น.</strong>
-              <span class="${a.status === 'confirmed' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'} font-bold">
-                ${a.status === 'confirmed' ? '✓ ยืนยันแล้ว' : '⏳ รอโค้ชยืนยัน'}
-              </span>
-            </div>
-          `).join('');
-
-      const bills = state.bills.filter(b => b.client_id === cid);
-      document.getElementById('c-bills').innerHTML = bills.length === 0
-        ? `<div class="text-slate-400">ยังไม่มีประวัติบิล</div>`
-        : bills.map(b => `
-            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex justify-between">
-              <span><strong>${b.id}</strong> · ${b.pkg_name} (${fmtThaiDate(b.date)})</span>
-              <strong class="text-blue-600 dark:text-blue-400">${fmtTHB(b.amount)}</strong>
-            </div>
-          `).join('');
-    }
-
-    async function submitBooking() {
-      const client_id = document.getElementById('client-select').value;
-      const date = document.getElementById('req-date').value;
-      const time = document.getElementById('req-time').value;
-      if (!client_id) { showToast('ยังไม่มีบัญชีลูกค้า กรุณาติดต่อโค้ชเพื่อเพิ่มข้อมูล'); return; }
-      if (!date || !time) { showToast('กรุณาเลือกวันที่และเวลาที่ต้องการนัด'); return; }
-      await fetch('/api/appointments', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ client_id, date, time, status: 'requested' })
-      });
-      await load();
+      await loadClientData();
       showToast('ส่งคำขอทำนัดเรียบร้อย! โค้ชจะเห็นบนปฏิทินทันที');
     }
 
-    load();
+    initLiffApp();
   </script>
 </body>
 </html>

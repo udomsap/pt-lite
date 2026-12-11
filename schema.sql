@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS clients (
   pkg_name TEXT DEFAULT 'ยังไม่มีแพ็คเกจ',
   total_sessions INTEGER DEFAULT 0,
   used_sessions INTEGER DEFAULT 0,
-  expiry TEXT DEFAULT '-'
+  expiry TEXT DEFAULT '-',
+  line_user_id TEXT DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS bills (

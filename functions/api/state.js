@@ -1,4 +1,7 @@
 export async function onRequestGet({ env }) {
+  try {
+    await env.DB.prepare("ALTER TABLE clients ADD COLUMN line_user_id TEXT DEFAULT ''").run();
+  } catch (_) {}
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS availability_slots (
       id TEXT PRIMARY KEY,
