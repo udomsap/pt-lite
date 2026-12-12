@@ -428,6 +428,16 @@
         <label class="text-slate-500 font-semibold block mb-1">แถมฟรีจำนวนครั้ง (ถ้ามี)</label>
         <input id="pr-bonus" type="number" value="0" placeholder="เช่น 2" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
       </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-slate-500 font-semibold block mb-1">วันเริ่มโปรโมชั่น</label>
+          <input id="pr-start" type="date" class="w-full h-10 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        </div>
+        <div>
+          <label class="text-slate-500 font-semibold block mb-1">วันสิ้นสุดโปรโมชั่น</label>
+          <input id="pr-end" type="date" class="w-full h-10 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        </div>
+      </div>
       <div class="flex gap-2 justify-end pt-1">
         <button onclick="closeModal('promo-modal')" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer">ยกเลิก</button>
         <button onclick="confirmAddPromo()" class="px-5 py-2 rounded-xl bg-amber-500 text-white font-bold cursor-pointer">บันทึกโปรโมชั่น</button>
@@ -437,7 +447,7 @@
 
   <div id="pkg-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
-      <div class="flex justify-between items-center"><h3 class="text-sm font-black">เพิ่มแพ็คเกจใหม่</h3><button onclick="closeModal('pkg-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
+      <div class="flex justify-between items-center"><h3 id="pkg-modal-title" class="text-sm font-black">เพิ่มแพ็คเกจใหม่</h3><button onclick="closeModal('pkg-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
       <input id="np-name" type="text" placeholder="ชื่อแพ็คเกจ เช่น PT 15 ครั้ง" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
       <div class="grid grid-cols-2 gap-2">
         <input id="np-sessions" type="number" placeholder="จำนวนครั้ง" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
@@ -1002,7 +1012,13 @@
         ? `<div class="sm:col-span-3 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">ยังไม่มีแพ็คเกจเทรน กด "+ เพิ่มแพ็คเกจ" เพื่อเริ่มต้น</div>`
         : state.packages.map(p => `
         <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
-          <div class="font-bold text-sm">${p.name}</div>
+          <div class="flex items-start justify-between gap-2">
+            <div class="font-bold text-sm">${esc(p.name)}</div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="openEditPkgModal('${p.id}')" class="px-1.5 py-0.5 rounded text-slate-400 hover:text-blue-600 cursor-pointer" title="แก้ไขคอร์ส">✏️</button>
+              <button onclick="deletePkg('${p.id}')" class="px-1.5 py-0.5 rounded text-slate-400 hover:text-rose-500 cursor-pointer" title="ลบคอร์ส">✕</button>
+            </div>
+          </div>
           <div class="text-xs text-slate-500">${p.sessions} ครั้ง</div>
           <div class="text-lg font-black text-blue-600 dark:text-blue-400 pt-1">${fmtTHB(p.price)}</div>
         </div>
@@ -1032,6 +1048,7 @@
                   </div>
                   <div class="text-sm font-black text-amber-600 dark:text-amber-400">${desc}</div>
                   <div class="text-[11px] text-slate-500">เงื่อนไข: <strong>${condLabel}</strong></div>
+                  ${(p.start_date || p.end_date) ? `<div class="text-[11px] text-slate-400">📅 ช่วงเวลา: ${p.start_date ? fmtThaiDate(p.start_date, true) : 'วันนี้'} – ${p.end_date ? fmtThaiDate(p.end_date, true) : 'ไม่มีกำหนด'}</div>` : ''}
                   <button onclick="togglePromo('${p.id}', ${p.active ? 0 : 1})" class="text-xs px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${p.active ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">
                     ${p.active ? '● เปิดใช้งานอยู่' : 'ปิดใช้งาน'}
                   </button>
@@ -1246,12 +1263,14 @@
       const discount_type = document.getElementById('pr-type').value;
       const discount_value = document.getElementById('pr-value').value;
       const bonus_sessions = document.getElementById('pr-bonus').value;
+      const start_date = document.getElementById('pr-start')?.value || '';
+      const end_date = document.getElementById('pr-end')?.value || '';
       if (!name) { showToast('กรุณากรอกชื่อโปรโมชั่น'); return; }
       await apiFetch('/api/promotions', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, promo_condition, min_amount, target_pkg_id, discount_type, discount_value, bonus_sessions })
+        body: JSON.stringify({ name, promo_condition, min_amount, target_pkg_id, discount_type, discount_value, bonus_sessions, start_date, end_date })
       });
-      document.getElementById('pr-name').value = '';
+      ['pr-name', 'pr-start', 'pr-end'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
       closeModal('promo-modal'); await loadState(); showToast('เพิ่มโปรโมชั่นใหม่แล้ว');
     }
     async function togglePromo(id, active) {
@@ -1338,11 +1357,36 @@
       showToast('ยืนยันรับเงินและอัปเดตยอดบิลแล้ว');
     }
 
+    let editingPkgId = null;
+    function openEditPkgModal(pid) {
+      const p = state.packages.find(x => x.id === pid);
+      if (!p) return;
+      editingPkgId = pid;
+      document.getElementById('pkg-modal-title').textContent = 'แก้ไขแพ็คเกจเทรน';
+      document.getElementById('np-name').value = p.name;
+      document.getElementById('np-sessions').value = p.sessions;
+      document.getElementById('np-price').value = p.price;
+      openModal('pkg-modal');
+    }
+    async function deletePkg(pid) {
+      if (!confirm('ยืนยันการลบแพ็คเกจนี้?')) return;
+      await apiFetch(`/api/packages/${pid}`, { method: 'DELETE' });
+      await loadState(); showToast('ลบแพ็คเกจเรียบร้อย');
+    }
     async function confirmAddPkg() {
       const name = document.getElementById('np-name').value.trim(), sessions = document.getElementById('np-sessions').value, price = document.getElementById('np-price').value;
       if (!name || !sessions || !price) return;
+      if (editingPkgId) {
+        await apiFetch(`/api/packages/${editingPkgId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, sessions, price }) });
+        editingPkgId = null;
+        document.getElementById('pkg-modal-title').textContent = 'เพิ่มแพ็คเกจใหม่';
+        ['np-name', 'np-sessions', 'np-price'].forEach(id => document.getElementById(id).value = '');
+        closeModal('pkg-modal'); await loadState(); showToast('อัปเดตแพ็คเกจแล้ว');
+        return;
+      }
       await apiFetch('/api/packages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, sessions, price }) });
-      document.getElementById('np-name').value = ''; closeModal('pkg-modal'); await loadState(); showToast('เพิ่มแพ็คเกจใหม่แล้ว');
+      ['np-name', 'np-sessions', 'np-price'].forEach(id => document.getElementById(id).value = '');
+      closeModal('pkg-modal'); await loadState(); showToast('เพิ่มแพ็คเกจใหม่แล้ว');
     }
 
     let editingClientId = null;

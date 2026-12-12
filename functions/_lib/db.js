@@ -25,7 +25,9 @@ export async function ensureSchema(db) {
     "ALTER TABLE appointments ADD COLUMN workout_log TEXT DEFAULT ''",
     "ALTER TABLE promotions ADD COLUMN promo_condition TEXT NOT NULL DEFAULT 'no_min'",
     "ALTER TABLE promotions ADD COLUMN min_amount INTEGER NOT NULL DEFAULT 0",
-    "ALTER TABLE promotions ADD COLUMN target_pkg_id TEXT NOT NULL DEFAULT ''"
+    "ALTER TABLE promotions ADD COLUMN target_pkg_id TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE promotions ADD COLUMN start_date TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE promotions ADD COLUMN end_date TEXT NOT NULL DEFAULT ''"
   ];
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS availability_slots (id TEXT PRIMARY KEY, date TEXT NOT NULL, start_time TEXT NOT NULL, end_time TEXT DEFAULT '', is_open INTEGER NOT NULL DEFAULT 1, note TEXT DEFAULT '')`),
