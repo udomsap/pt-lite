@@ -106,6 +106,13 @@
         <div id="c-appts" class="space-y-2 text-sm"></div>
       </div>
 
+      <!-- Recommended Renewal & Standard Packages -->
+      <div class="space-y-2.5">
+        <div class="text-sm font-bold text-slate-700 dark:text-slate-300">📦 แพ็คเกจ & ต่อคอร์ส</div>
+        <div id="c-recommended-pkg" class="space-y-2"></div>
+        <div id="c-standard-pkgs" class="space-y-2"></div>
+      </div>
+
       <!-- Own Bills & Payment Notification -->
       <div class="space-y-2.5 pb-4">
         <div class="flex items-center justify-between">
@@ -279,6 +286,49 @@
               <strong class="text-blue-600 dark:text-blue-400">${fmtTHB(b.amount)}</strong>
             </div>
           `).join('');
+
+      // Recommended Personal Renewal Package (from own last bill)
+      const lb = portalData.last_bill;
+      const recBox = document.getElementById('c-recommended-pkg');
+      if (lb) {
+        const sessTxt = lb.sessions ? `${lb.sessions} ครั้ง` : '';
+        recBox.innerHTML = `
+          <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-amber-500 text-white text-xs font-bold">⭐ แนะนำสำหรับคุณ (แพ็คเดิมราคาเดิม)</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="text-sm font-black text-slate-900 dark:text-white">${lb.pkg_name}</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400">${sessTxt ? sessTxt + ' · ' : ''}ราคาพิเศษเดิมของคุณ</div>
+              </div>
+              <div class="text-lg font-black text-amber-600 dark:text-amber-400">${fmtTHB(lb.amount)}</div>
+            </div>
+            <button onclick="openClientPay(${lb.amount}, 'ขอต่อคอร์สเดิม: ${lb.pkg_name}')" class="w-full h-10 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer">
+              🔄 ต่อแพ็คเดิม / แจ้งโอนเงิน
+            </button>
+          </div>
+        `;
+      } else {
+        recBox.innerHTML = '';
+      }
+
+      // Standard Packages (Central Catalog)
+      const pkgs = portalData.packages || [];
+      document.getElementById('c-standard-pkgs').innerHTML = pkgs.length === 0
+        ? ''
+        : `<div class="text-xs font-semibold text-slate-500 dark:text-slate-400 pt-1">แพ็คเกจมาตรฐานอื่นๆ:</div>` +
+          pkgs.map(p => `
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-sm font-bold">${p.name}</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400">${p.sessions} ครั้ง · ${fmtTHB(p.price)}</div>
+              </div>
+              <button onclick="openClientPay(${p.price}, 'สนใจซื้อแพ็คเกจ: ${p.name}')" class="h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-blue-500 text-xs font-bold cursor-pointer shrink-0">
+                สนใจ / แจ้งโอน
+              </button>
+            </div>
+          `).join('');
     }
 
     function toggleCustomTime() {
@@ -362,12 +412,14 @@
       showToast('ยกเลิกนัดหมายเรียบร้อยแล้ว');
     }
 
-    async function openClientPay() {
+    async function openClientPay(prefillAmount = '', prefillNote = '') {
       const unpaidBills = (portalData.bills || []).filter(b => Number(b.paid_amount ?? b.amount) < Number(b.amount));
-      const defaultBill = unpaidBills[0];
-      const amount = prompt('กรอกยอดเงินที่โอนชำระ (บาท):', defaultBill ? (Number(defaultBill.amount) - Number(defaultBill.paid_amount ?? 0)) : '');
+      const defaultBill = prefillAmount ? null : unpaidBills[0];
+      const defAmt = prefillAmount || (defaultBill ? (Number(defaultBill.amount) - Number(defaultBill.paid_amount ?? 0)) : '');
+      const defNote = prefillNote || (defaultBill ? `ชำระบิล ${defaultBill.id}` : 'แจ้งโอนค่าคอร์ส');
+      const amount = prompt('กรอกยอดเงินที่โอนชำระ (บาท):', defAmt);
       if (!amount || Number(amount) <= 0) return;
-      const note = prompt('หมายเหตุ / ชื่อแพ็คเกจที่โอน (ไม่บังคับ):', defaultBill ? `ชำระบิล ${defaultBill.id}` : 'แจ้งโอนค่าคอร์ส');
+      const note = prompt('หมายเหตุ / ชื่อแพ็คเกจที่โอน:', defNote);
       const res = await fetch('/api/client-pay', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },

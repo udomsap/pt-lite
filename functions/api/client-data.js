@@ -42,13 +42,14 @@ export async function onRequestGet({ request, env }) {
     });
   }
 
-  const [appointments, bills, availability, bookedSlots] = await Promise.all([
+  const [appointments, bills, availability, bookedSlots, packages] = await Promise.all([
     env.DB.prepare('SELECT id, date, time, status FROM appointments WHERE client_id = ? ORDER BY date ASC, time ASC')
       .bind(client.id).all(),
-    env.DB.prepare('SELECT id, date, pkg_name, amount FROM bills WHERE client_id = ? ORDER BY rowid DESC')
+    env.DB.prepare('SELECT id, date, pkg_name, amount, paid_amount, payment_status, sessions FROM bills WHERE client_id = ? ORDER BY rowid DESC')
       .bind(client.id).all(),
     env.DB.prepare('SELECT id, date, start_time, end_time, is_open FROM availability_slots ORDER BY date ASC, start_time ASC').all(),
-    env.DB.prepare("SELECT date, time FROM appointments WHERE status IN ('requested', 'confirmed')").all()
+    env.DB.prepare("SELECT date, time FROM appointments WHERE status IN ('requested', 'confirmed')").all(),
+    env.DB.prepare('SELECT id, name, sessions, price FROM packages').all()
   ]);
 
   return Response.json({
@@ -57,6 +58,8 @@ export async function onRequestGet({ request, env }) {
     client,
     appointments: appointments.results,
     bills: bills.results,
+    last_bill: bills.results[0] || null,
+    packages: packages.results,
     availability: availability.results,
     booked_slots: bookedSlots.results
   });

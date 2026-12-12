@@ -922,10 +922,19 @@
     }
     function openSellModal(cid) {
       if (cid) document.getElementById('sell-client').value = cid;
-      if (state.packages.length > 0 && document.getElementById('sell-pkg').value === 'custom') {
-        document.getElementById('sell-pkg').value = state.packages[0].id;
+      const lastBill = cid ? state.bills.find(b => b.client_id === cid) : null;
+      if (lastBill) {
+        document.getElementById('sell-pkg').value = 'custom';
+        document.getElementById('sell-custom-name').value = lastBill.pkg_name;
+        document.getElementById('sell-custom-sessions').value = lastBill.sessions || 10;
+        document.getElementById('sell-custom-price').value = lastBill.amount;
+        recalcSellSummary();
+      } else {
+        if (state.packages.length > 0 && document.getElementById('sell-pkg').value === 'custom') {
+          document.getElementById('sell-pkg').value = state.packages[0].id;
+        }
+        onSellPkgChange();
       }
-      onSellPkgChange();
       openModal('sell-modal');
     }
     async function confirmSell() {
