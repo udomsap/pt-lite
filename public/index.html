@@ -868,10 +868,7 @@
                   <div><strong>คุณ${c ? c.name : '-'}</strong> · ${fmtThaiDate(a.date, true)} (${a.time} น.) ${stBadge}</div>
                   ${a.workout_log ? `<div class="text-slate-500 dark:text-slate-400 mt-1 whitespace-pre-line">🏋️ ${a.workout_log}</div>` : ''}
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  ${a.signature_data ? `<button onclick="viewSig('${a.id}')" class="text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer">ดูลายเซ็น</button>` : ''}
-                  ${a.status === 'done' ? `<button onclick="deleteSig('${a.id}')" class="text-rose-500 hover:underline font-semibold cursor-pointer">ลบลายเซ็น</button>` : ''}
-                </div>
+                ${a.signature_data ? `<button onclick="viewSig('${a.id}')" class="text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer shrink-0">ดูลายเซ็น</button>` : ''}
               </div>
             `;
           }).join('');
