@@ -42,6 +42,10 @@ export async function onRequestPost({ request, env }) {
   if (promo_id) {
     const promo = await env.DB.prepare('SELECT * FROM promotions WHERE id = ?').bind(promo_id).first();
     if (promo) {
+      const minAmt = Number(promo.min_amount || 0);
+      if (promo.promo_condition === 'min_spend' && basePrice < minAmt) {
+        return Response.json({ error: `โปรโมชั่น "${promo.name}" ต้องมียอดขั้นต่ำ ฿${minAmt.toLocaleString()}` }, { status: 400 });
+      }
       promoName = promo.name;
       if (promo.discount_type === 'amount') finalPrice = Math.max(0, basePrice - Number(promo.discount_value || 0));
       if (promo.discount_type === 'percent') finalPrice = Math.max(0, Math.round(basePrice * (1 - Number(promo.discount_value || 0) / 100)));
