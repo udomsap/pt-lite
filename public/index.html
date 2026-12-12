@@ -36,6 +36,9 @@
           <span>📅 ตารางนัด (ปฏิทิน)</span>
           <span id="badge-req-desk" class="hidden px-1.5 py-0.5 rounded-full bg-white text-blue-600 text-xs font-black">0</span>
         </button>
+        <button onclick="switchTab('availability')" data-tab="availability" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <span>🕐 ตั้งค่าคิวว่าง</span>
+        </button>
         <button onclick="switchTab('checkin')" data-tab="checkin" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
           <span>✍️ เซ็นรับ & ตัดครั้ง</span>
           <span id="badge-chk-desk" class="hidden px-1.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-xs font-bold">0</span>
@@ -45,7 +48,7 @@
           <span id="badge-low-desk" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-bold">0</span>
         </button>
         <button onclick="switchTab('packages')" data-tab="packages" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
-          <span>🧾 แพ็คเกจ & บิล</span>
+          <span>📦 แพ็คเกจเทรน</span>
         </button>
         <div class="pt-4 mt-4 border-t border-slate-200 dark:border-slate-800">
           <div class="px-3 pb-1.5 text-xs text-slate-400 uppercase tracking-wider">ลิงก์สำหรับลูกค้า</div>
@@ -77,9 +80,6 @@
           <!-- Dark / Light Mode Toggle -->
           <button id="theme-toggle" onclick="toggleTheme()" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer" title="สลับโหมดมืด/สว่าง">
             🌙<span class="hidden sm:inline"> โหมดมืด</span>
-          </button>
-          <button onclick="openModal('add-client-modal')" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer">
-            + ลูกค้า
           </button>
           <button onclick="openSellModal()" class="lg:hidden px-2.5 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold cursor-pointer">
             + ออกบิล
@@ -124,7 +124,7 @@
               </div>
             </div>
 
-            <!-- Selected Day Schedule & Availability -->
+            <!-- Selected Day Schedule -->
             <div class="xl:col-span-5 space-y-5">
               <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3.5">
                 <div class="flex items-center justify-between gap-2">
@@ -136,53 +136,64 @@
                 </div>
                 <div id="cal-day-list" class="space-y-2.5"></div>
               </div>
+            </div>
+          </div>
+        </section>
 
-              <!-- Trainer Open/Close Availability Card -->
-              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-                <div class="flex items-start justify-between gap-2">
-                  <div>
-                    <div class="text-base font-black text-slate-900 dark:text-white">🕐 เปิด-ปิดคิวว่างประจำวัน</div>
-                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">ลงเวลาได้อย่างอิสระ หรือกดเปิด/ปิดคิวให้ลูกค้าเห็น</div>
-                  </div>
-                  <span id="av-count-badge" class="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-xs font-bold shrink-0">เปิด 0 คิว</span>
-                </div>
+        <!-- ==================== VIEW 1B: DEDICATED AVAILABILITY SETTINGS ==================== -->
+        <section id="view-availability" class="hidden space-y-5">
+          <div class="max-w-3xl mx-auto p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">🕐 ตั้งค่าเปิด-ปิดคิวว่าง</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">เลือกวันที่ต้องการ แล้วลงเวลาได้อย่างอิสระเพื่อให้ลูกค้ากดจองผ่าน LINE</p>
+              </div>
+              <span id="av-count-badge" class="px-3 py-1 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-xs font-bold shrink-0">เปิด 0 คิว</span>
+            </div>
 
-                <!-- Clean Non-Wrapping Time Input + Full-Width Add Button -->
-                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/70 space-y-3">
-                  <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm">
-                    <div>
-                      <label class="text-xs text-slate-500 dark:text-slate-400 block mb-1">เวลาเริ่ม</label>
-                      <input id="av-start" type="time" value="09:00" class="w-full h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-bold" />
-                    </div>
-                    <span class="text-xs text-slate-400 pt-5">ถึง</span>
-                    <div>
-                      <label class="text-xs text-slate-500 dark:text-slate-400 block mb-1">เวลาจบ</label>
-                      <input id="av-end" type="time" value="10:00" class="w-full h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-bold" />
-                    </div>
-                  </div>
-                  <button onclick="addAvailSlot()" class="w-full h-10 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold cursor-pointer transition">+ เพิ่มคิวว่างตามเวลานี้</button>
-
-                  <!-- 3-Col Equal Presets -->
-                  <div class="grid grid-cols-3 gap-2 text-xs font-bold pt-0.5">
-                    <button onclick="addAvailPreset('morning')" class="h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-teal-500 text-slate-700 dark:text-slate-200 cursor-pointer">+ เช้า (07-11)</button>
-                    <button onclick="addAvailPreset('afternoon')" class="h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-teal-500 text-slate-700 dark:text-slate-200 cursor-pointer">+ บ่าย (13-17)</button>
-                    <button onclick="addAvailPreset('evening')" class="h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-teal-500 text-slate-700 dark:text-slate-200 cursor-pointer">+ เย็น (17-21)</button>
-                  </div>
-                </div>
-
-                <!-- Bulk Open/Close (Only shown when slots exist) -->
-                <div id="av-bulk-bar" class="hidden flex items-center justify-between pt-1">
-                  <span class="text-xs font-bold text-slate-500 dark:text-slate-400">รายการคิวของวันนี้</span>
-                  <div class="flex items-center gap-1.5 text-xs font-bold">
-                    <button onclick="setDayAvailOpen(true)" class="h-8 px-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 cursor-pointer">เปิดทั้งหมด</button>
-                    <button onclick="setDayAvailOpen(false)" class="h-8 px-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 cursor-pointer">ปิดทั้งวัน</button>
-                  </div>
-                </div>
-
-                <!-- Slots List -->
-                <div id="av-day-list" class="space-y-2"></div>
+            <div class="flex flex-wrap items-center gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/70">
+              <div class="flex-1 min-w-[180px]">
+                <label class="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">เลือกวันที่ตั้งค่าคิว</label>
+                <input id="av-date-picker" type="date" onchange="selectDay(this.value)" class="w-full h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+              </div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 pt-4">
+                กำลังตั้งค่า: <strong id="av-date-label" class="text-slate-900 dark:text-white">-</strong>
               </div>
             </div>
+
+            <!-- Flexible Custom Time Input -->
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/70 space-y-3">
+              <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm">
+                <div>
+                  <label class="text-xs text-slate-500 dark:text-slate-400 block mb-1">เวลาเริ่ม</label>
+                  <input id="av-start" type="time" value="09:00" class="w-full h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-bold" />
+                </div>
+                <span class="text-xs text-slate-400 pt-5">ถึง</span>
+                <div>
+                  <label class="text-xs text-slate-500 dark:text-slate-400 block mb-1">เวลาจบ</label>
+                  <input id="av-end" type="time" value="10:00" class="w-full h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-bold" />
+                </div>
+              </div>
+              <button onclick="addAvailSlot()" class="w-full h-10 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold cursor-pointer transition">+ เพิ่มคิวว่างตามเวลานี้</button>
+
+              <!-- 3-Col Equal Presets -->
+              <div class="grid grid-cols-3 gap-2 text-xs font-bold pt-0.5">
+                <button onclick="addAvailPreset('morning')" class="h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-teal-500 text-slate-700 dark:text-slate-200 cursor-pointer">+ เช้า (07-11)</button>
+                <button onclick="addAvailPreset('afternoon')" class="h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-teal-500 text-slate-700 dark:text-slate-200 cursor-pointer">+ บ่าย (13-17)</button>
+                <button onclick="addAvailPreset('evening')" class="h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-teal-500 text-slate-700 dark:text-slate-200 cursor-pointer">+ เย็น (17-21)</button>
+              </div>
+            </div>
+
+            <!-- Bulk Open/Close (Only shown when slots exist) -->
+            <div id="av-bulk-bar" class="hidden flex items-center justify-between pt-1">
+              <span class="text-xs font-bold text-slate-500 dark:text-slate-400">รายการคิวของวันนี้</span>
+              <div class="flex items-center gap-1.5 text-xs font-bold">
+                <button onclick="setDayAvailOpen(true)" class="h-8 px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 cursor-pointer">เปิดทั้งหมด</button>
+                <button onclick="setDayAvailOpen(false)" class="h-8 px-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 cursor-pointer">ปิดทั้งวัน</button>
+              </div>
+            </div>
+
+            <div id="av-day-list" class="space-y-2"></div>
           </div>
         </section>
 
@@ -204,32 +215,28 @@
 
         <!-- ==================== VIEW 3: CLIENTS & RENEWAL ALERTS ==================== -->
         <section id="view-clients" class="hidden space-y-4">
-          <div class="flex flex-wrap items-center gap-2">
-            <input id="client-search" type="text" oninput="renderAll()" placeholder="ค้นหาชื่อลูกค้า..." class="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs focus:outline-none focus:border-blue-600" />
-            <div class="flex gap-1.5 text-xs">
-              <button onclick="setClientFilter('all')" id="flt-all" class="px-3 py-2 rounded-xl bg-blue-600 text-white font-semibold cursor-pointer">ทั้งหมด</button>
-              <button onclick="setClientFilter('low')" id="flt-low" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer">ใกล้หมด (≤ 2)</button>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <input id="client-search" type="text" oninput="renderAll()" placeholder="ค้นหาชื่อหรือเบอร์โทรลูกค้า..." class="flex-1 min-w-[180px] h-10 px-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-600" />
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <button onclick="setClientFilter('all')" id="flt-all" class="h-10 px-3.5 rounded-xl bg-blue-600 text-white font-semibold cursor-pointer">ทั้งหมด</button>
+              <button onclick="setClientFilter('low')" id="flt-low" class="h-10 px-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer">ใกล้หมด (≤ 2)</button>
+              <button onclick="openModal('add-client-modal')" class="h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer shadow-sm">+ เพิ่มลูกค้าใหม่</button>
             </div>
           </div>
-          <div id="clients-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          <div id="clients-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
         </section>
 
-        <!-- ==================== VIEW 4: PACKAGES & BILLS ==================== -->
+        <!-- ==================== VIEW 4: PACKAGES ONLY ==================== -->
         <section id="view-packages" class="hidden space-y-5">
           <div class="space-y-3">
             <div class="flex items-center justify-between">
-              <h2 class="text-sm font-bold text-slate-900 dark:text-white">แพ็คเกจเทรน</h2>
-              <button onclick="openModal('pkg-modal')" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold hover:border-blue-600 cursor-pointer">+ เพิ่มแพ็คเกจ</button>
+              <div>
+                <h2 class="text-base font-black text-slate-900 dark:text-white">📦 แพ็คเกจเทรน</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">กำหนดราคาและจำนวนครั้งของคอร์ส (ส่วนบิลและประวัติชำระเงินอยู่ในหน้า "ลูกค้า & เช็กคอร์ส")</p>
+              </div>
+              <button onclick="openModal('pkg-modal')" class="h-10 px-4 rounded-xl bg-blue-600 text-white text-xs sm:text-sm font-bold cursor-pointer">+ เพิ่มแพ็คเกจ</button>
             </div>
-            <div id="pkg-list" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
-          </div>
-
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <h2 class="text-sm font-bold text-slate-900 dark:text-white">บิล / ใบเสร็จทั้งหมด</h2>
-              <button onclick="openSellModal()" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold cursor-pointer">+ ออกบิลใหม่</button>
-            </div>
-            <div id="bills-list" class="space-y-2"></div>
+            <div id="pkg-list" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5"></div>
           </div>
         </section>
 
@@ -239,10 +246,10 @@
     <!-- MOBILE BOTTOM NAVIGATION -->
     <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 text-xs">
       <button onclick="switchTab('calendar')" data-tab="calendar" class="mob-item py-2 flex flex-col items-center gap-0.5 text-blue-600 font-bold cursor-pointer"><span>📅</span><span>ปฏิทิน</span></button>
+      <button onclick="switchTab('availability')" data-tab="availability" class="mob-item py-2 flex flex-col items-center gap-0.5 text-slate-500 cursor-pointer"><span>🕐</span><span>คิวว่าง</span></button>
       <button onclick="switchTab('checkin')" data-tab="checkin" class="mob-item py-2 flex flex-col items-center gap-0.5 text-slate-500 cursor-pointer"><span>✍️</span><span>เซ็นรับ</span></button>
       <button onclick="switchTab('clients')" data-tab="clients" class="mob-item py-2 flex flex-col items-center gap-0.5 text-slate-500 cursor-pointer"><span>👥</span><span>ลูกค้า</span></button>
-      <button onclick="switchTab('packages')" data-tab="packages" class="mob-item py-2 flex flex-col items-center gap-0.5 text-slate-500 cursor-pointer"><span>🧾</span><span>บิล</span></button>
-      <a href="/client" target="_blank" class="py-2 flex flex-col items-center gap-0.5 text-slate-500"><span>📱</span><span>หน้าลูกค้า ↗</span></a>
+      <button onclick="switchTab('packages')" data-tab="packages" class="mob-item py-2 flex flex-col items-center gap-0.5 text-slate-500 cursor-pointer"><span>📦</span><span>แพ็คเกจ</span></button>
     </nav>
   </div>
 
@@ -273,8 +280,12 @@
   <div id="sell-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
       <div class="flex justify-between items-center"><h3 class="text-sm font-black">ขายแพ็คเกจ & ออกบิล</h3><button onclick="closeModal('sell-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
-      <div><label class="text-slate-500 font-semibold block mb-1">ลูกค้า</label><select id="sell-client" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select></div>
-      <div><label class="text-slate-500 font-semibold block mb-1">แพ็คเกจ</label><select id="sell-pkg" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select></div>
+      <div><label class="text-slate-500 font-semibold block mb-1">ลูกค้า</label><select id="sell-client" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select></div>
+      <div><label class="text-slate-500 font-semibold block mb-1">แพ็คเกจ</label><select id="sell-pkg" onchange="onSellPkgChange()" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select></div>
+      <div>
+        <label class="text-slate-500 font-semibold block mb-1">ยอดชำระงวดแรก (บาท) <span class="font-normal text-slate-400">— ใส่น้อยกว่าราคาเต็มได้หากแบ่งจ่าย</span></label>
+        <input id="sell-paid" type="number" placeholder="เช่น 1800" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold" />
+      </div>
       <div class="flex gap-2 justify-end pt-2">
         <button onclick="closeModal('sell-modal')" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer">ยกเลิก</button>
         <button onclick="confirmSell()" class="px-5 py-2 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">บันทึก & ออกบิล</button>
@@ -324,6 +335,20 @@
     </div>
   </div>
 
+  <div id="client-bills-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 text-xs shadow-2xl">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div>
+          <h3 id="cb-title" class="text-base font-black">🧾 บิล & การชำระเงิน</h3>
+          <div id="cb-sub" class="text-xs text-slate-500"></div>
+        </div>
+        <button onclick="closeModal('client-bills-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button>
+      </div>
+      <div id="cb-pending-box" class="hidden space-y-2"></div>
+      <div id="cb-list" class="space-y-3"></div>
+    </div>
+  </div>
+
   <div id="bill-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
       <div id="bill-print-area" class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2">
@@ -358,7 +383,7 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
     const _now = new Date();
-    let state = { packages: [], clients: [], bills: [], appointments: [], availability: [] };
+    let state = { packages: [], clients: [], bills: [], appointments: [], availability: [], payments: [] };
     let calYear = _now.getFullYear(), calMonth = _now.getMonth();
     let selectedDate = todayISO();
     let clientFilter = 'all';
@@ -383,10 +408,10 @@
       el._t = setTimeout(() => el.classList.add('hidden'), 2800);
     }
 
-    const titles = { calendar: 'ตารางนัด (ปฏิทิน)', checkin: 'เซ็นรับ & ตัดครั้ง', clients: 'ลูกค้า & เช็กคอร์ส', packages: 'แพ็คเกจ & บิล' };
+    const titles = { calendar: 'ตารางนัด (ปฏิทิน)', availability: 'ตั้งค่าคิวว่าง', checkin: 'เซ็นรับ & ตัดครั้ง', clients: 'ลูกค้า & เช็กคอร์ส', packages: 'แพ็คเกจเทรน' };
 
     function switchTab(tab) {
-      ['calendar', 'checkin', 'clients', 'packages'].forEach(t => {
+      ['calendar', 'availability', 'checkin', 'clients', 'packages'].forEach(t => {
         document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
       });
       document.getElementById('page-title').textContent = titles[tab];
@@ -484,6 +509,10 @@
       const slots = (state.availability || []).filter(s => s.date === selectedDate).sort((a, b) => a.start_time.localeCompare(b.start_time));
       const openCount = slots.filter(s => s.is_open === 1).length;
       document.getElementById('av-count-badge').textContent = `เปิด ${openCount} / ${slots.length} คิว`;
+      const avPicker = document.getElementById('av-date-picker');
+      if (avPicker) avPicker.value = selectedDate;
+      const avLbl = document.getElementById('av-date-label');
+      if (avLbl) avLbl.textContent = fmtThaiDate(selectedDate);
       const bulkBar = document.getElementById('av-bulk-bar');
       if (bulkBar) bulkBar.classList.toggle('hidden', slots.length === 0);
       const dayAppts = state.appointments.filter(a => a.date === selectedDate && (a.status === 'requested' || a.status === 'confirmed'));
@@ -677,9 +706,10 @@
                 <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full ${rem <= 2 ? 'bg-amber-500' : 'bg-blue-600'}" style="width:${pct}%"></div></div>
                 <div class="flex justify-between items-center pt-1 text-xs">
                   <span class="${rem <= 2 ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400'}">${rem <= 2 ? '⚠ ควรเตือนซื้อคอร์สเพิ่ม' : 'สถานะปกติ'}</span>
-                  <div class="flex items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="openClientBillsModal('${c.id}')" class="h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold transition cursor-pointer">🧾 บิล & ชำระเงิน</button>
                     <button onclick="openNewApptModal(selectedDate); document.getElementById('na-client').value='${c.id}'" class="h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold transition cursor-pointer">+ นัดเทรน</button>
-                    <button onclick="openSellModal('${c.id}')" class="h-9 px-3 rounded-xl bg-blue-600 text-white font-semibold transition cursor-pointer">ต่อคอร์ส</button>
+                    <button onclick="openSellModal('${c.id}')" class="h-9 px-3 rounded-xl bg-blue-600 text-white font-semibold transition cursor-pointer">ซื้อคอร์ส</button>
                   </div>
                 </div>
               </div>
@@ -696,17 +726,7 @@
         </div>
       `).join('');
 
-      document.getElementById('bills-list').innerHTML = state.bills.length === 0
-        ? `<div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">ยังไม่มีบิล / ใบเสร็จ</div>`
-        : state.bills.map(b => {
-        const c = getClient(b.client_id);
-        return `
-          <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap justify-between items-center gap-2 text-xs">
-            <div><strong>${b.id} · คุณ${c ? c.name : '-'}</strong> — ${b.pkg_name}<div class="text-slate-500">วันที่ ${fmtThaiDate(b.date, true)} · <strong class="text-blue-600 dark:text-blue-400">${fmtTHB(b.amount)}</strong></div></div>
-            <button onclick="openBill('${b.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white font-semibold transition cursor-pointer">ดูบิล / PDF</button>
-          </div>
-        `;
-      }).join('');
+      if (activeClientBillsId) renderClientBillsModal(activeClientBillsId);
     }
 
     // SIGNATURE PAD
@@ -756,14 +776,99 @@
       showToast(labels[status] || 'อัปเดตสถานะแล้ว');
     }
 
-    function openSellModal(cid) { if (cid) document.getElementById('sell-client').value = cid; openModal('sell-modal'); }
+    function onSellPkgChange() {
+      const pid = document.getElementById('sell-pkg').value;
+      const p = state.packages.find(x => x.id === pid);
+      if (p) document.getElementById('sell-paid').value = p.price;
+    }
+    function openSellModal(cid) {
+      if (cid) document.getElementById('sell-client').value = cid;
+      onSellPkgChange();
+      openModal('sell-modal');
+    }
     async function confirmSell() {
       const client_id = document.getElementById('sell-client').value;
       const package_id = document.getElementById('sell-pkg').value;
+      const paid_amount = document.getElementById('sell-paid').value;
       if (!client_id) { showToast('กรุณาเลือกลูกค้าก่อนออกบิล'); return; }
       if (!package_id) { showToast('กรุณาเลือกแพ็คเกจก่อนออกบิล'); return; }
-      await fetch('/api/bills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id, package_id }) });
+      await fetch('/api/bills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id, package_id, paid_amount }) });
       closeModal('sell-modal'); await loadState(); showToast('ออกบิลและเพิ่มจำนวนครั้งเรียบร้อย');
+    }
+
+    let activeClientBillsId = null;
+    function openClientBillsModal(cid) {
+      activeClientBillsId = cid;
+      renderClientBillsModal(cid);
+      openModal('client-bills-modal');
+    }
+    function renderClientBillsModal(cid) {
+      const c = getClient(cid);
+      if (!c) return;
+      document.getElementById('cb-title').textContent = `🧾 บิล & การชำระเงิน — คุณ${c.name}`;
+      document.getElementById('cb-sub').textContent = `${c.pkg_name} · คงเหลือ ${c.total_sessions - c.used_sessions}/${c.total_sessions} ครั้ง`;
+
+      const pendingPays = (state.payments || []).filter(p => p.client_id === cid && p.status === 'pending');
+      const pBox = document.getElementById('cb-pending-box');
+      if (pendingPays.length > 0) {
+        pBox.classList.remove('hidden');
+        pBox.innerHTML = `<div class="text-xs font-bold text-amber-600">🔔 รายการแจ้งโอนผ่าน LINE รอยืนยัน</div>` + pendingPays.map(p => `
+          <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold">โอน ${fmtTHB(p.amount)} (${fmtThaiDate(p.paid_at, true)})</div>
+              <div class="text-slate-500">${p.note || ''} ${p.bill_id ? '· บิล ' + p.bill_id : ''}</div>
+            </div>
+            <button onclick="verifyPayment('${p.id}')" class="h-8 px-3 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer shrink-0">✓ ยืนยันรับเงิน</button>
+          </div>
+        `).join('');
+      } else {
+        pBox.classList.add('hidden');
+      }
+
+      const bills = state.bills.filter(b => b.client_id === cid);
+      document.getElementById('cb-list').innerHTML = bills.length === 0
+        ? `<div class="p-6 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-center text-slate-400">ยังไม่มีประวัติบิลของลูกค้ารายนี้</div>`
+        : bills.map(b => {
+            const paid = Number(b.paid_amount ?? b.amount);
+            const remain = Math.max(0, Number(b.amount) - paid);
+            const pays = (state.payments || []).filter(p => p.bill_id === b.id && p.status === 'verified');
+            return `
+              <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                <div class="flex justify-between items-start gap-2">
+                  <div>
+                    <div class="font-bold text-sm">${b.id} · ${b.pkg_name}</div>
+                    <div class="text-slate-500">วันที่ ${fmtThaiDate(b.date, true)} · ยอดเต็ม ${fmtTHB(b.amount)}</div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-lg font-bold ${remain === 0 ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300'}">
+                    ${remain === 0 ? '✓ ชำระครบ' : `ค้างชำระ ${fmtTHB(remain)}`}
+                  </span>
+                </div>
+                <div class="text-xs text-slate-500">ชำระแล้ว <strong class="text-blue-600 dark:text-blue-400">${fmtTHB(paid)}</strong> / ${fmtTHB(b.amount)}</div>
+                ${pays.length > 0 ? `<div class="space-y-1 pt-1 border-t border-slate-200 dark:border-slate-700">${pays.map((p, i) => `<div class="flex justify-between text-slate-500"><span>งวดที่ ${i + 1} (${fmtThaiDate(p.paid_at, true)})</span><strong>${fmtTHB(p.amount)}</strong></div>`).join('')}</div>` : ''}
+                <div class="flex gap-2 pt-1">
+                  ${remain > 0 ? `<button onclick="addInstallmentPayment('${b.id}', ${remain})" class="h-9 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer">+ รับชำระเพิ่ม</button>` : ''}
+                  <button onclick="openBill('${b.id}')" class="h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer">ดูใบเสร็จ / PDF</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+    }
+
+    async function addInstallmentPayment(billId, remain) {
+      const val = prompt(`กรอกยอดที่รับชำระเพิ่ม (ยอดค้างชำระ ${remain.toLocaleString()} บาท):`, remain);
+      if (!val || Number(val) <= 0) return;
+      await fetch(`/api/bills/${billId}/pay`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: Number(val) })
+      });
+      await loadState();
+      showToast('บันทึกยอดชำระเพิ่มเรียบร้อย');
+    }
+
+    async function verifyPayment(payId) {
+      await fetch(`/api/payments/${payId}/verify`, { method: 'POST' });
+      await loadState();
+      showToast('ยืนยันรับเงินและอัปเดตยอดบิลแล้ว');
     }
 
     async function confirmAddPkg() {
@@ -797,12 +902,18 @@
     function openBill(billId) {
       const b = state.bills.find(x => x.id === billId);
       const c = getClient(b.client_id);
+      const paid = Number(b.paid_amount ?? b.amount);
+      const remain = Math.max(0, Number(b.amount) - paid);
+      const pays = (state.payments || []).filter(p => p.bill_id === b.id && p.status === 'verified');
       document.getElementById('bill-id').textContent = b.id;
       document.getElementById('bill-content').innerHTML = `
         <div><strong>วันที่:</strong> ${fmtThaiDate(b.date)}</div>
         <div><strong>ลูกค้า:</strong> คุณ${c ? c.name : '-'}</div>
         <div><strong>รายการ:</strong> ${b.pkg_name}</div>
-        <div class="pt-2 border-t border-slate-300 dark:border-slate-600 flex justify-between font-black text-sm"><span>ยอดชำระสุทธิ</span><span class="text-blue-600 dark:text-blue-400">${fmtTHB(b.amount)}</span></div>
+        ${pays.length > 0 ? `<div class="pt-1 space-y-0.5 text-slate-500">${pays.map((p, i) => `<div>• งวดที่ ${i + 1} (${fmtThaiDate(p.paid_at, true)}): ${fmtTHB(p.amount)}</div>`).join('')}</div>` : ''}
+        <div class="pt-2 border-t border-slate-300 dark:border-slate-600 flex justify-between font-black text-sm"><span>ยอดคอร์สสุทธิ</span><span>${fmtTHB(b.amount)}</span></div>
+        <div class="flex justify-between font-bold text-blue-600 dark:text-blue-400"><span>ชำระแล้ว</span><span>${fmtTHB(paid)}</span></div>
+        ${remain > 0 ? `<div class="flex justify-between font-bold text-amber-600"><span>คงเหลือค้างชำระ</span><span>${fmtTHB(remain)}</span></div>` : `<div class="text-emerald-600 font-bold text-right">✓ ชำระครบถ้วนแล้ว</div>`}
       `;
       openModal('bill-modal');
     }
