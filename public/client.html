@@ -243,17 +243,29 @@
       document.getElementById('c-bar').style.width = pct + '%';
       document.getElementById('c-alert').classList.toggle('hidden', rem > 2);
 
-      const appts = (portalData.appointments || []).filter(a => a.status !== 'done' && a.status !== 'rejected');
+      const appts = (portalData.appointments || []).filter(a => a.status !== 'done');
       document.getElementById('c-appts').innerHTML = appts.length === 0
         ? `<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-400">ยังไม่มีนัดที่กำลังจะถึง</div>`
-        : appts.map(a => `
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border-l-4 ${a.status === 'confirmed' ? 'border-emerald-500' : 'border-amber-500'} flex justify-between items-center">
-              <strong>${fmtThaiDate(a.date)} · ${a.time} น.</strong>
-              <span class="text-xs font-bold ${a.status === 'confirmed' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">
-                ${a.status === 'confirmed' ? '✓ ยืนยันแล้ว' : '⏳ รอโค้ชยืนยัน'}
-              </span>
-            </div>
-          `).join('');
+        : appts.map(a => {
+            const canCancel = a.status === 'requested' || a.status === 'confirmed';
+            const borderCol = a.status === 'confirmed' ? 'border-emerald-500' : a.status === 'requested' ? 'border-amber-500' : 'border-slate-300 dark:border-slate-700';
+            const statusHtml = a.status === 'confirmed'
+              ? `<span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">✓ ยืนยันแล้ว</span>`
+              : a.status === 'requested'
+                ? `<span class="text-xs font-bold text-amber-600 dark:text-amber-400">⏳ รอโค้ชยืนยัน</span>`
+                : a.status === 'rejected'
+                  ? `<span class="text-xs font-bold text-rose-500">✕ โค้ชปฏิเสธคิว</span>`
+                  : `<span class="text-xs font-bold text-slate-400">— ยกเลิกแล้ว</span>`;
+            return `
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border-l-4 ${borderCol} flex justify-between items-center gap-2">
+                <div>
+                  <strong>${fmtThaiDate(a.date)} · ${a.time} น.</strong>
+                  <div class="mt-0.5">${statusHtml}</div>
+                </div>
+                ${canCancel ? `<button onclick="cancelMyBooking('${a.id}')" class="h-8 px-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 text-xs font-bold cursor-pointer shrink-0">ยกเลิกนัด</button>` : ''}
+              </div>
+            `;
+          }).join('');
 
       const bills = portalData.bills || [];
       document.getElementById('c-bills').innerHTML = bills.length === 0
@@ -329,6 +341,22 @@
       }
       await loadClientData();
       showToast('ส่งคำขอทำนัดเรียบร้อย! โค้ชจะเห็นบนปฏิทินทันที');
+    }
+
+    async function cancelMyBooking(appointment_id) {
+      if (!confirm('ยืนยันการยกเลิกนัดหมายนี้ใช่ไหมครับ?')) return;
+      const res = await fetch('/api/client-cancel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ appointment_id })
+      });
+      if (!res.ok) {
+        const d = await res.json();
+        showToast(d.error || 'ยกเลิกนัดไม่สำเร็จ');
+        return;
+      }
+      await loadClientData();
+      showToast('ยกเลิกนัดหมายเรียบร้อยแล้ว');
     }
 
     initLiffApp();

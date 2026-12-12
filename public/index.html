@@ -452,20 +452,27 @@
       document.getElementById('cal-grid').innerHTML = html;
 
       document.getElementById('cal-selected-date').textContent = fmtThaiDate(selectedDate);
-      const list = state.appointments.filter(a => a.date === selectedDate).sort((a, b) => a.time.localeCompare(b.time));
+      const list = state.appointments.filter(a => a.date === selectedDate && a.status !== 'rejected' && a.status !== 'cancelled').sort((a, b) => a.time.localeCompare(b.time));
       document.getElementById('cal-day-list').innerHTML = list.length === 0
         ? `<div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-400 text-center">ไม่มีนัดหมายในวันนี้</div>`
         : list.map(a => {
             const c = getClient(a.client_id);
             const badge = a.status === 'confirmed' ? `<span class="text-blue-600 dark:text-blue-400 font-bold">ยืนยันแล้ว</span>` : a.status === 'requested' ? `<span class="text-amber-600 dark:text-amber-400 font-bold">รอยืนยัน</span>` : `<span class="text-emerald-600 dark:text-emerald-400 font-bold">✓ เซ็นรับแล้ว</span>`;
             return `
-              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs">
-                <div><div class="font-bold text-slate-900 dark:text-white">${a.time} น. — คุณ${c ? c.name : '-'}</div><div class="text-slate-500 dark:text-slate-400">${c ? c.pkg_name : '-'} · ${badge}</div></div>
-                ${a.status === 'requested'
-                  ? `<button onclick="updateApptStatus('${a.id}','confirmed')" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold cursor-pointer">ยืนยัน</button>`
-                  : a.status === 'confirmed'
-                    ? `<button onclick="switchTab('checkin')" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 font-semibold cursor-pointer">ไปหน้าเซ็น →</button>`
-                    : ''}
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <div class="font-bold text-sm text-slate-900 dark:text-white truncate">${a.time} น. — คุณ${c ? c.name : '-'}</div>
+                  <div class="text-slate-500 dark:text-slate-400">${c ? c.pkg_name : '-'} · ${badge}</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${a.status === 'requested'
+                    ? `<button onclick="updateApptStatus('${a.id}','confirmed')" class="h-8 px-2.5 rounded-lg bg-blue-600 text-white font-bold cursor-pointer">ยืนยัน</button>
+                       <button onclick="updateApptStatus('${a.id}','rejected')" class="h-8 px-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 font-bold cursor-pointer">ปฏิเสธ</button>`
+                    : a.status === 'confirmed'
+                      ? `<button onclick="openSigModal('${a.id}')" class="h-8 px-2.5 rounded-lg bg-blue-600 text-white font-bold cursor-pointer">เซ็นรับ</button>
+                         <button onclick="updateApptStatus('${a.id}','cancelled')" class="h-8 px-2.5 rounded-lg bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-200 font-semibold cursor-pointer">ยกเลิก</button>`
+                      : ''}
+                </div>
               </div>
             `;
           }).join('');
@@ -479,7 +486,7 @@
       document.getElementById('av-count-badge').textContent = `เปิด ${openCount} / ${slots.length} คิว`;
       const bulkBar = document.getElementById('av-bulk-bar');
       if (bulkBar) bulkBar.classList.toggle('hidden', slots.length === 0);
-      const dayAppts = state.appointments.filter(a => a.date === selectedDate && a.status !== 'rejected');
+      const dayAppts = state.appointments.filter(a => a.date === selectedDate && (a.status === 'requested' || a.status === 'confirmed'));
 
       document.getElementById('av-day-list').innerHTML = slots.length === 0
         ? `<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-400 text-center">ยังไม่ได้กำหนดคิวว่างในวันนี้ (เพิ่มเวลาด้านบนหรือกดปุ่มลัดได้เลย)</div>`
@@ -620,18 +627,27 @@
                   <div><div class="text-xs font-bold text-blue-600 dark:text-blue-400">${fmtThaiDate(a.date, true)} · ${a.time} น.</div><div class="text-base font-bold mt-0.5">คุณ${c ? c.name : '-'}</div><div class="text-xs text-slate-500">${c ? c.pkg_name : '-'}</div></div>
                   <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${rem <= 2 ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300' : 'bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300'}">เหลือ ${rem} ครั้ง</span>
                 </div>
-                <button onclick="openSigModal('${a.id}')" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">✍️ เซ็นรับ & ตัด 1 ครั้ง</button>
+                <div class="flex gap-2">
+                  <button onclick="openSigModal('${a.id}')" class="flex-1 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold cursor-pointer">✍️ เซ็นรับ & ตัด 1 ครั้ง</button>
+                  <button onclick="updateApptStatus('${a.id}','cancelled')" class="h-10 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-600 text-xs font-bold cursor-pointer">ยกเลิก</button>
+                </div>
               </div>
             `;
           }).join('');
 
-      document.getElementById('done-list').innerHTML = done.length === 0
-        ? `<div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400">ยังไม่มีประวัติการเซ็นรับ</div>`
-        : done.slice(0, 8).map(a => {
+      const history = state.appointments.filter(a => a.status === 'done' || a.status === 'cancelled' || a.status === 'rejected');
+      document.getElementById('done-list').innerHTML = history.length === 0
+        ? `<div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400">ยังไม่มีประวัติการเซ็นรับ / ยกเลิก</div>`
+        : history.slice(0, 12).map(a => {
             const c = getClient(a.client_id);
+            const stBadge = a.status === 'done'
+              ? `<span class="text-emerald-600 dark:text-emerald-400 font-semibold">✓ เซ็นรับแล้ว</span>`
+              : a.status === 'cancelled'
+                ? `<span class="text-slate-400 font-semibold">— ยกเลิกแล้ว</span>`
+                : `<span class="text-rose-500 font-semibold">✕ ปฏิเสธแล้ว</span>`;
             return `
               <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-                <div><strong>คุณ${c ? c.name : '-'}</strong> · ${fmtThaiDate(a.date, true)} (${a.time} น.) <span class="text-emerald-600 dark:text-emerald-400 font-semibold">✓ เซ็นรับแล้ว</span></div>
+                <div><strong>คุณ${c ? c.name : '-'}</strong> · ${fmtThaiDate(a.date, true)} (${a.time} น.) ${stBadge}</div>
                 ${a.signature_data ? `<button onclick="viewSig('${a.id}')" class="text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer">ดูลายเซ็น</button>` : ''}
               </div>
             `;
@@ -718,7 +734,8 @@
 
     async function confirmSigAndDeduct() {
       const signature_data = sigCanvas.toDataURL('image/png');
-      await fetch(`/api/appointments/${activeSigApptId}/checkin`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signature_data }) });
+      const res = await fetch(`/api/appointments/${activeSigApptId}/checkin`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signature_data }) });
+      if (!res.ok) { const d = await res.json(); showToast(d.error || 'ไม่สามารถตัดรอบได้'); return; }
       closeModal('sig-modal'); await loadState(); showToast('บันทึกลายเซ็น & ตัด 1 ครั้งเรียบร้อย');
     }
 
@@ -731,8 +748,12 @@
     }
 
     async function updateApptStatus(id, status) {
-      await fetch(`/api/appointments/${id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
-      await loadState(); showToast(status === 'confirmed' ? 'ยืนยันนัดหมายแล้ว' : 'ปฏิเสธคำขอนัดแล้ว');
+      if ((status === 'cancelled' || status === 'rejected') && !confirm(status === 'cancelled' ? 'ยืนยันการยกเลิกนัดหมายนี้?' : 'ยืนยันการปฏิเสธคำขอนัดนี้?')) return;
+      const res = await fetch(`/api/appointments/${id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      if (!res.ok) { const d = await res.json(); showToast(d.error || 'อัปเดตสถานะไม่สำเร็จ'); return; }
+      await loadState();
+      const labels = { confirmed: 'ยืนยันนัดหมายแล้ว', rejected: 'ปฏิเสธคำขอนัดแล้ว (คืนคิวว่าง)', cancelled: 'ยกเลิกนัดหมายแล้ว (คืนคิวว่าง)' };
+      showToast(labels[status] || 'อัปเดตสถานะแล้ว');
     }
 
     function openSellModal(cid) { if (cid) document.getElementById('sell-client').value = cid; openModal('sell-modal'); }
@@ -768,7 +789,8 @@
       const date = document.getElementById('na-date').value;
       if (!client_id) { showToast('กรุณาเลือกลูกค้าก่อนลงนัด'); return; }
       if (!date) { showToast('กรุณาเลือกวันที่นัดหมาย'); return; }
-      await fetch('/api/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id, date, time: document.getElementById('na-time').value, status: 'confirmed' }) });
+      const res = await fetch('/api/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id, date, time: document.getElementById('na-time').value, status: 'confirmed' }) });
+      if (!res.ok) { const d = await res.json(); showToast(d.error || 'ลงนัดไม่สำเร็จ'); return; }
       selectedDate = date; closeModal('new-appt-modal'); await loadState(); showToast('ลงนัดหมายใหม่แล้ว');
     }
 

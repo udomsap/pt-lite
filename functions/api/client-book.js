@@ -26,6 +26,13 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ error: 'กรุณาเลือกวันที่และเวลา' }, { status: 400 });
   }
 
+  const conflict = await env.DB.prepare(
+    "SELECT id FROM appointments WHERE date = ? AND time = ? AND status IN ('requested', 'confirmed')"
+  ).bind(date, time).first();
+  if (conflict) {
+    return Response.json({ error: 'เวลานี้มีคิวจองอยู่แล้ว กรุณาเลือกเวลาอื่น' }, { status: 409 });
+  }
+
   const id = 'a' + Date.now();
   await env.DB.prepare('INSERT INTO appointments (id, client_id, date, time, status) VALUES (?, ?, ?, ?, ?)')
     .bind(id, client.id, date, time, 'requested').run();

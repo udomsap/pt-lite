@@ -48,7 +48,7 @@ export async function onRequestGet({ request, env }) {
     env.DB.prepare('SELECT id, date, pkg_name, amount FROM bills WHERE client_id = ? ORDER BY rowid DESC')
       .bind(client.id).all(),
     env.DB.prepare('SELECT id, date, start_time, end_time, is_open FROM availability_slots ORDER BY date ASC, start_time ASC').all(),
-    env.DB.prepare("SELECT date, time FROM appointments WHERE status != 'rejected'").all()
+    env.DB.prepare("SELECT date, time FROM appointments WHERE status IN ('requested', 'confirmed')").all()
   ]);
 
   return Response.json({
