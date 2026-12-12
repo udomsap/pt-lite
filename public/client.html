@@ -89,6 +89,15 @@
         </div>
       </div>
 
+      <!-- Unpaid Balance Alert Banner (Client Portal) -->
+      <div id="c-unpaid-banner" class="hidden p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 flex items-center justify-between gap-2 text-xs">
+        <div>
+          <div class="font-black text-amber-700 dark:text-amber-300">⏳ คุณมียอดค้างชำระ</div>
+          <div id="c-unpaid-text" class="text-slate-600 dark:text-slate-300 mt-0.5"></div>
+        </div>
+        <button onclick="openClientPay()" class="h-9 px-3 rounded-xl bg-amber-500 text-white font-bold cursor-pointer shrink-0">💳 ชำระส่วนที่เหลือ</button>
+      </div>
+
       <!-- Upgraded Natural Top-to-Bottom Booking Flow -->
       <div class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-4">
         <div class="text-sm font-black text-blue-600 dark:text-blue-400">📅 ขอทำนัดเทรนใหม่</div>
@@ -323,14 +332,32 @@
           }).join('');
 
       const bills = portalData.bills || [];
+      const totalUnpaid = bills.reduce((s, b) => s + Math.max(0, Number(b.amount) - Number(b.paid_amount ?? b.amount)), 0);
+      const uBanner = document.getElementById('c-unpaid-banner');
+      if (uBanner) {
+        uBanner.classList.toggle('hidden', totalUnpaid <= 0);
+        document.getElementById('c-unpaid-text').textContent = `ยอดคงเหลือที่ต้องชำระทั้งหมด ${fmtTHB(totalUnpaid)}`;
+      }
       document.getElementById('c-bills').innerHTML = bills.length === 0
         ? `<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-400">ยังไม่มีประวัติบิล</div>`
-        : bills.map(b => `
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex justify-between items-center">
-              <span class="text-xs sm:text-sm"><strong>${b.id}</strong> · ${b.pkg_name} (${fmtThaiDate(b.date)})</span>
-              <strong class="text-blue-600 dark:text-blue-400">${fmtTHB(b.amount)}</strong>
-            </div>
-          `).join('');
+        : bills.map(b => {
+            const paid = Number(b.paid_amount ?? b.amount);
+            const remain = Math.max(0, Number(b.amount) - paid);
+            return `
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 space-y-1">
+                <div class="flex justify-between items-center">
+                  <span class="text-xs sm:text-sm"><strong>${b.id}</strong> · ${b.pkg_name}</span>
+                  <strong class="text-blue-600 dark:text-blue-400">${fmtTHB(b.amount)}</strong>
+                </div>
+                <div class="flex justify-between items-center text-xs">
+                  <span class="text-slate-400">${fmtThaiDate(b.date)} · ชำระแล้ว ${fmtTHB(paid)}</span>
+                  ${remain > 0
+                    ? `<span class="font-bold text-amber-600">ค้างชำระ ${fmtTHB(remain)}</span>`
+                    : `<span class="font-bold text-emerald-600">✓ ชำระครบ</span>`}
+                </div>
+              </div>
+            `;
+          }).join('');
 
       // Recommended Personal Renewal Package (from own last bill)
       const lb = portalData.last_bill;

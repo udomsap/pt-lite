@@ -87,6 +87,10 @@
         <button onclick="switchTab('packages')" data-tab="packages" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-200 hover:bg-white/10">
           <span>📦 แพ็คเกจเทรน</span>
         </button>
+        <button onclick="switchTab('finance')" data-tab="finance" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-200 hover:bg-white/10">
+          <span>💰 การเงิน & สลิป</span>
+          <span id="badge-pay-desk" class="hidden px-1.5 py-0.5 rounded-full bg-amber-400 text-[#162544] text-xs font-black">0</span>
+        </button>
         <div class="pt-4 mt-4 border-t border-white/10">
           <div class="px-3 pb-1.5 text-xs text-slate-400 uppercase tracking-wider">ลิงก์สำหรับลูกค้า</div>
           <a href="/client" target="_blank" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-orange-300 hover:bg-white/10 transition">
@@ -289,6 +293,34 @@
               <button onclick="openModal('promo-modal')" class="h-10 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold cursor-pointer">+ เพิ่มโปรโมชั่น</button>
             </div>
             <div id="promo-list" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 5: FINANCE & SLIP VERIFICATION ==================== -->
+        <section id="view-finance" class="hidden space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="text-xs text-slate-500 dark:text-slate-400">รายรับที่ชำระแล้วทั้งหมด</div>
+              <div id="fin-paid-total" class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">฿0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="text-xs text-slate-500 dark:text-slate-400">ยอดค้างชำระรวม</div>
+              <div id="fin-unpaid-total" class="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">฿0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="text-xs text-slate-500 dark:text-slate-400">สลิปรอตรวจสอบ</div>
+              <div id="fin-pending-count" class="text-2xl font-black text-[#F26522] mt-1">0 รายการ</div>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <h2 class="text-sm font-black text-amber-600 dark:text-amber-400">🔔 สลิปแจ้งโอนผ่าน LINE ที่รอตรวจสอบ</h2>
+            <div id="fin-pending-list" class="space-y-2"></div>
+          </div>
+
+          <div class="space-y-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <h2 class="text-sm font-black text-slate-900 dark:text-white">⏳ รายการบิลที่ยังค้างชำระ (แบ่งจ่าย)</h2>
+            <div id="fin-unpaid-list" class="space-y-2"></div>
           </div>
         </section>
 
@@ -586,10 +618,10 @@
       el._t = setTimeout(() => el.classList.add('hidden'), 2800);
     }
 
-    const titles = { calendar: 'ตารางนัด (ปฏิทิน)', availability: 'ตั้งค่าคิวว่าง', checkin: 'เซ็นรับ & ตัดครั้ง', clients: 'ลูกค้า & เช็กคอร์ส', packages: 'แพ็คเกจเทรน' };
+    const titles = { calendar: 'ตารางนัด (ปฏิทิน)', availability: 'ตั้งค่าคิวว่าง', checkin: 'เซ็นรับ & ตัดครั้ง', clients: 'ลูกค้า & เช็กคอร์ส', packages: 'แพ็คเกจเทรน', finance: 'การเงิน & สลิป' };
 
     function switchTab(tab) {
-      ['calendar', 'availability', 'checkin', 'clients', 'packages'].forEach(t => {
+      ['calendar', 'availability', 'checkin', 'clients', 'packages', 'finance'].forEach(t => {
         document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
       });
       document.getElementById('page-title').textContent = titles[tab];
@@ -913,6 +945,9 @@
       const bReq = document.getElementById('badge-req-desk'); bReq.textContent = requested.length; bReq.classList.toggle('hidden', requested.length === 0);
       const bChk = document.getElementById('badge-chk-desk'); bChk.textContent = confirmed.length; bChk.classList.toggle('hidden', confirmed.length === 0);
       const bLow = document.getElementById('badge-low-desk'); bLow.textContent = lowClients.length; bLow.classList.toggle('hidden', lowClients.length === 0);
+      const pendingAllPays = (state.payments || []).filter(p => p.status === 'pending');
+      const bPay = document.getElementById('badge-pay-desk');
+      if (bPay) { bPay.textContent = pendingAllPays.length; bPay.classList.toggle('hidden', pendingAllPays.length === 0); }
 
       document.getElementById('requests-box').classList.toggle('hidden', requested.length === 0);
       document.getElementById('requests-list').innerHTML = requested.map(a => {
@@ -1057,7 +1092,63 @@
             }).join('');
       }
 
+      renderFinance();
       if (activeClientBillsId) renderClientBillsModal(activeClientBillsId);
+    }
+
+    function renderFinance() {
+      const paidTotal = state.bills.reduce((s, b) => s + Number(b.paid_amount ?? b.amount), 0);
+      const unpaidTotal = state.bills.reduce((s, b) => s + Math.max(0, Number(b.amount) - Number(b.paid_amount ?? b.amount)), 0);
+      const pendingPays = (state.payments || []).filter(p => p.status === 'pending');
+      const pEl = document.getElementById('fin-paid-total'); if (pEl) pEl.textContent = fmtTHB(paidTotal);
+      const uEl = document.getElementById('fin-unpaid-total'); if (uEl) uEl.textContent = fmtTHB(unpaidTotal);
+      const cEl = document.getElementById('fin-pending-count'); if (cEl) cEl.textContent = `${pendingPays.length} รายการ`;
+
+      const pList = document.getElementById('fin-pending-list');
+      if (pList) {
+        pList.innerHTML = pendingPays.length === 0
+          ? `<div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">ไม่มีสลิปรอตรวจสอบ</div>`
+          : pendingPays.map(p => {
+              const c = getClient(p.client_id);
+              return `
+                <div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div class="font-bold text-sm">คุณ${c ? esc(c.name) : '-'} · โอน ${fmtTHB(p.amount)}</div>
+                    <div class="text-slate-500">${fmtThaiDate(p.paid_at, true)} · ${esc(p.note || '')} ${p.bill_id ? '· บิล ' + p.bill_id : ''}</div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${p.has_slip ? `<button onclick="viewSlip('${p.id}')" class="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 font-bold cursor-pointer">🖼️ ดูสลิป</button>` : ''}
+                    <button onclick="verifyPayment('${p.id}')" class="h-8 px-3 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">✓ ยืนยัน</button>
+                    <button onclick="rejectPayment('${p.id}')" class="h-8 px-2.5 rounded-lg bg-rose-500 text-white font-bold cursor-pointer">✕ ปฏิเสธ</button>
+                  </div>
+                </div>
+              `;
+            }).join('');
+      }
+
+      const unpaidBills = state.bills.filter(b => Number(b.paid_amount ?? b.amount) < Number(b.amount));
+      const uList = document.getElementById('fin-unpaid-list');
+      if (uList) {
+        uList.innerHTML = unpaidBills.length === 0
+          ? `<div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">ไม่มีบิลค้างชำระ 🎉</div>`
+          : unpaidBills.map(b => {
+              const c = getClient(b.client_id);
+              const paid = Number(b.paid_amount ?? 0);
+              const remain = Number(b.amount) - paid;
+              return `
+                <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div class="font-bold text-sm">${b.id} · คุณ${c ? esc(c.name) : '-'} — ${esc(b.pkg_name)}</div>
+                    <div class="text-slate-500">ชำระแล้ว ${fmtTHB(paid)} / ${fmtTHB(b.amount)} · <strong class="text-amber-600">ค้างชำระ ${fmtTHB(remain)}</strong></div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button onclick="addInstallmentPayment('${b.id}', ${remain})" class="h-8 px-3 rounded-lg bg-amber-500 text-white font-bold cursor-pointer">+ รับชำระเพิ่ม</button>
+                    <button onclick="openBill('${b.id}')" class="h-8 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 font-semibold cursor-pointer">ดูบิล</button>
+                  </div>
+                </div>
+              `;
+            }).join('');
+      }
     }
 
     // SIGNATURE PAD
@@ -1306,7 +1397,8 @@
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               ${p.has_slip ? `<button onclick="viewSlip('${p.id}')" class="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 font-bold cursor-pointer">🖼️ ดูสลิป</button>` : ''}
-              <button onclick="verifyPayment('${p.id}')" class="h-8 px-3 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">✓ ยืนยันรับเงิน</button>
+              <button onclick="verifyPayment('${p.id}')" class="h-8 px-3 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">✓ ยืนยัน</button>
+              <button onclick="rejectPayment('${p.id}')" class="h-8 px-2.5 rounded-lg bg-rose-500 text-white font-bold cursor-pointer">✕ ปฏิเสธ</button>
             </div>
           </div>
         `).join('');
@@ -1358,6 +1450,13 @@
       await apiFetch(`/api/payments/${payId}/verify`, { method: 'POST' });
       await loadState();
       showToast('ยืนยันรับเงินและอัปเดตยอดบิลแล้ว');
+    }
+
+    async function rejectPayment(payId) {
+      if (!confirm('ยืนยันการปฏิเสธสลิปแจ้งโอนนี้?')) return;
+      await apiFetch(`/api/payments/${payId}/reject`, { method: 'POST' });
+      await loadState();
+      showToast('ปฏิเสธรายการแจ้งโอนแล้ว');
     }
 
     async function viewSlip(payId) {
