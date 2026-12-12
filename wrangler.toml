@@ -6,3 +6,6 @@ compatibility_date = "2026-01-01"
 binding = "DB"
 database_name = "pt-lite-db"
 database_id = "0567eb81-703f-426b-b62b-462b63c2d36d"
+
+[vars]
+LIFF_ID = "2013148017-tc7dvoHZ"
