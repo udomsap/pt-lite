@@ -10,6 +10,7 @@
   </script>
   <style>
     canvas { touch-action: none; }
+    .dark input[type="date"], .dark input[type="time"] { color-scheme: dark; }
     @media print {
       body * { visibility: hidden; }
       #bill-print-area, #bill-print-area * { visibility: visible; }
@@ -103,13 +104,14 @@
             <!-- Monthly Calendar -->
             <div class="xl:col-span-7 p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <div id="cal-month-label" class="text-base sm:text-lg font-black text-slate-900 dark:text-white"></div>
-                  <button onclick="jumpToday()" class="h-8 px-3 rounded-lg bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 text-xs font-bold hover:bg-blue-600 hover:text-white transition cursor-pointer">วันนี้</button>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <select id="cal-month-select" onchange="onCalFilterChange()" class="h-9 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-black text-slate-900 dark:text-white cursor-pointer"></select>
+                  <select id="cal-year-select" onchange="onCalFilterChange()" class="h-9 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-black text-slate-900 dark:text-white cursor-pointer"></select>
+                  <button onclick="jumpToday()" class="h-9 px-3 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 text-xs font-bold hover:bg-blue-600 hover:text-white transition cursor-pointer">วันนี้</button>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <button onclick="changeMonth(-1)" class="h-9 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs sm:text-sm font-bold cursor-pointer">‹ เดือนก่อน</button>
-                  <button onclick="changeMonth(1)" class="h-9 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs sm:text-sm font-bold cursor-pointer">เดือนถัดไป ›</button>
+                  <button onclick="changeMonth(-1)" class="h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold cursor-pointer">‹ เดือนก่อน</button>
+                  <button onclick="changeMonth(1)" class="h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold cursor-pointer">เดือนถัดไป ›</button>
                 </div>
               </div>
               <div class="grid grid-cols-7 gap-1.5 text-center text-xs text-slate-400 font-bold">
@@ -152,9 +154,9 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/70">
-              <div class="flex-1 min-w-[180px]">
-                <label class="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">เลือกวันที่ตั้งค่าคิว</label>
-                <input id="av-date-picker" type="date" onchange="selectDay(this.value)" class="w-full h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+              <div class="flex-1 min-w-[200px]">
+                <label class="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-1">คลิกเลือกวันที่จากปฏิทิน</label>
+                <input id="av-date-picker" type="date" onclick="this.showPicker && this.showPicker()" onchange="selectDay(this.value)" class="w-full h-11 px-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold cursor-pointer" />
               </div>
               <div class="text-xs text-slate-500 dark:text-slate-400 pt-4">
                 กำลังตั้งค่า: <strong id="av-date-label" class="text-slate-900 dark:text-white">-</strong>
@@ -527,8 +529,29 @@
     }
     function selectDay(ds) { selectedDate = ds; renderCalendar(); }
 
+    function initCalSelects() {
+      const mSel = document.getElementById('cal-month-select');
+      const ySel = document.getElementById('cal-year-select');
+      if (mSel && mSel.options.length === 0) {
+        mSel.innerHTML = thaiMonths.map((m, i) => `<option value="${i}">${m}</option>`).join('');
+      }
+      if (ySel && ySel.options.length === 0) {
+        const baseY = new Date().getFullYear();
+        let yHtml = '';
+        for (let y = baseY - 2; y <= baseY + 4; y++) yHtml += `<option value="${y}">พ.ศ. ${y + 543}</option>`;
+        ySel.innerHTML = yHtml;
+      }
+      if (mSel) mSel.value = String(calMonth);
+      if (ySel) ySel.value = String(calYear);
+    }
+    function onCalFilterChange() {
+      calMonth = Number(document.getElementById('cal-month-select').value);
+      calYear = Number(document.getElementById('cal-year-select').value);
+      renderCalendar();
+    }
+
     function renderCalendar() {
-      document.getElementById('cal-month-label').textContent = `${thaiMonths[calMonth]} ${calYear + 543}`;
+      initCalSelects();
       const firstDay = new Date(calYear, calMonth, 1).getDay();
       const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
       let html = '';
