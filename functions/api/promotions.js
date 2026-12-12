@@ -13,15 +13,16 @@ async function ensureTable(db) {
   `).run();
   try { await db.prepare("ALTER TABLE promotions ADD COLUMN promo_condition TEXT NOT NULL DEFAULT 'no_min'").run(); } catch (_) {}
   try { await db.prepare("ALTER TABLE promotions ADD COLUMN min_amount INTEGER NOT NULL DEFAULT 0").run(); } catch (_) {}
+  try { await db.prepare("ALTER TABLE promotions ADD COLUMN target_pkg_id TEXT NOT NULL DEFAULT ''").run(); } catch (_) {}
 }
 
 export async function onRequestPost({ request, env }) {
   await ensureTable(env.DB);
-  const { name, discount_type = 'amount', discount_value = 0, bonus_sessions = 0, promo_condition = 'no_min', min_amount = 0 } = await request.json();
+  const { name, discount_type = 'amount', discount_value = 0, bonus_sessions = 0, promo_condition = 'no_min', min_amount = 0, target_pkg_id = '' } = await request.json();
   if (!name) return Response.json({ error: 'กรุณากรอกชื่อโปรโมชั่น' }, { status: 400 });
   const id = 'pr' + Date.now();
   await env.DB.prepare(
-    'INSERT INTO promotions (id, name, discount_type, discount_value, bonus_sessions, promo_condition, min_amount, active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)'
-  ).bind(id, name, discount_type, Number(discount_value || 0), Number(bonus_sessions || 0), promo_condition, Number(min_amount || 0)).run();
-  return Response.json({ id, name, discount_type, discount_value: Number(discount_value || 0), bonus_sessions: Number(bonus_sessions || 0), promo_condition, min_amount: Number(min_amount || 0), active: 1 });
+    'INSERT INTO promotions (id, name, discount_type, discount_value, bonus_sessions, promo_condition, min_amount, target_pkg_id, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)'
+  ).bind(id, name, discount_type, Number(discount_value || 0), Number(bonus_sessions || 0), promo_condition, Number(min_amount || 0), target_pkg_id || '').run();
+  return Response.json({ id, name, discount_type, discount_value: Number(discount_value || 0), bonus_sessions: Number(bonus_sessions || 0), promo_condition, min_amount: Number(min_amount || 0), target_pkg_id: target_pkg_id || '', active: 1 });
 }

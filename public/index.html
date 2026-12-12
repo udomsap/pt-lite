@@ -374,15 +374,19 @@
       <input id="pr-name" type="text" placeholder="ชื่อโปรโมชั่น เช่น โปรปีใหม่ ลด 500" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
       <div>
         <label class="text-slate-500 font-semibold block mb-1">รูปแบบเงื่อนไขโปรโมชั่น</label>
-        <select id="pr-condition" onchange="document.getElementById('pr-min-wrap').classList.toggle('hidden', this.value !== 'min_spend')" class="w-full h-10 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+        <select id="pr-condition" onchange="onPromoCondChange()" class="w-full h-10 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
           <option value="no_min">ลดแบบไม่มีขั้นต่ำ</option>
           <option value="min_spend">มีขั้นต่ำ (กำหนดยอดซื้อขั้นต่ำ)</option>
-          <option value="stack_existing">ลดเพิ่มจากโปรเดิม / ราคาเดิม</option>
+          <option value="stack_existing">ลดเพิ่มจากคอร์ส</option>
         </select>
       </div>
       <div id="pr-min-wrap" class="hidden">
         <label class="text-slate-500 font-semibold block mb-1">ยอดซื้อขั้นต่ำ (บาท)</label>
         <input id="pr-min" type="number" value="5000" placeholder="เช่น 5000" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+      </div>
+      <div id="pr-pkg-wrap" class="hidden">
+        <label class="text-slate-500 font-semibold block mb-1">เลือกคอร์สมาตรฐานที่ร่วมรายการ</label>
+        <select id="pr-target-pkg" class="w-full h-10 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
       </div>
       <div class="grid grid-cols-2 gap-2">
         <div>
@@ -808,6 +812,11 @@
         '<option value="custom">✏️ กำหนดคอร์สเอง (Custom ราคา/ครั้ง)</option>' +
         state.packages.map(p => `<option value="${p.id}">${p.name} — ${fmtTHB(p.price)}</option>`).join('');
       const activePromos = (state.promotions || []).filter(p => p.active === 1);
+      const prPkgEl = document.getElementById('pr-target-pkg');
+      if (prPkgEl) {
+        prPkgEl.innerHTML = '<option value="">ทุกคอร์สมาตรฐาน</option>' +
+          state.packages.map(p => `<option value="${p.id}">${p.name} (${fmtTHB(p.price)})</option>`).join('');
+      }
       const spEl = document.getElementById('sell-promo');
       if (spEl) {
         spEl.innerHTML = '<option value="">-- ไม่ใช้โปรโมชั่น --</option>' +
@@ -942,10 +951,11 @@
                 p.discount_value > 0 ? (p.discount_type === 'percent' ? `ลด ${p.discount_value}%` : `ลด ${fmtTHB(p.discount_value)}`) : '',
                 p.bonus_sessions > 0 ? `แถมฟรี ${p.bonus_sessions} ครั้ง` : ''
               ].filter(Boolean).join(' + ') || 'โปรโมชั่นพิเศษ';
+              const targetPkg = p.target_pkg_id ? state.packages.find(x => x.id === p.target_pkg_id) : null;
               const condLabel = p.promo_condition === 'min_spend'
                 ? `ขั้นต่ำ ${fmtTHB(p.min_amount || 0)}`
                 : p.promo_condition === 'stack_existing'
-                  ? 'ลดเพิ่มจากโปรเดิม'
+                  ? `ลดเพิ่มจากคอร์ส${targetPkg ? ' (' + targetPkg.name + ')' : ''}`
                   : 'ไม่มีขั้นต่ำ';
               return `
                 <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border ${p.active ? 'border-amber-300 dark:border-amber-700/60' : 'border-slate-200 dark:border-slate-800 opacity-60'} shadow-sm space-y-2">
@@ -1154,17 +1164,23 @@
       closeModal('sell-modal'); await loadState(); showToast('ออกบิลและเพิ่มจำนวนครั้งเรียบร้อย');
     }
 
+    function onPromoCondChange() {
+      const v = document.getElementById('pr-condition').value;
+      document.getElementById('pr-min-wrap').classList.toggle('hidden', v !== 'min_spend');
+      document.getElementById('pr-pkg-wrap').classList.toggle('hidden', v !== 'stack_existing');
+    }
     async function confirmAddPromo() {
       const name = document.getElementById('pr-name').value.trim();
       const promo_condition = document.getElementById('pr-condition').value;
       const min_amount = promo_condition === 'min_spend' ? document.getElementById('pr-min').value : 0;
+      const target_pkg_id = promo_condition === 'stack_existing' ? (document.getElementById('pr-target-pkg')?.value || '') : '';
       const discount_type = document.getElementById('pr-type').value;
       const discount_value = document.getElementById('pr-value').value;
       const bonus_sessions = document.getElementById('pr-bonus').value;
       if (!name) { showToast('กรุณากรอกชื่อโปรโมชั่น'); return; }
       await fetch('/api/promotions', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, promo_condition, min_amount, discount_type, discount_value, bonus_sessions })
+        body: JSON.stringify({ name, promo_condition, min_amount, target_pkg_id, discount_type, discount_value, bonus_sessions })
       });
       document.getElementById('pr-name').value = '';
       closeModal('promo-modal'); await loadState(); showToast('เพิ่มโปรโมชั่นใหม่แล้ว');
