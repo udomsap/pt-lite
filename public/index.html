@@ -36,49 +36,51 @@
 
   <div class="min-h-screen flex flex-col lg:flex-row">
 
-    <!-- DESKTOP SIDEBAR -->
-    <aside class="hidden lg:flex lg:flex-col lg:w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shrink-0">
-      <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
-        <img src="/logo-icon.jpg" alt="PUENFIT" class="w-10 h-10 rounded-xl object-contain bg-white p-0.5 border border-slate-200 dark:border-slate-700 shadow-sm shrink-0" />
+    <!-- DESKTOP SIDEBAR (PUENFIT Navy #162544 + Orange #F26522) -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-64 bg-[#162544] text-white border-r border-[#1e325c] shrink-0">
+      <div class="p-5 border-b border-white/10 flex items-center gap-3.5">
+        <div class="w-14 h-14 rounded-2xl bg-white overflow-hidden shadow-md shrink-0 flex items-center justify-center">
+          <img src="/logo-icon.jpg" alt="PUENFIT" class="w-full h-full object-cover scale-125" />
+        </div>
         <div>
-          <div class="text-base font-black tracking-wide text-[#162544] dark:text-white">PUEN<span class="text-[#F26522]">FIT</span></div>
-          <div class="text-xs text-slate-500 dark:text-slate-400">Trainer Workspace</div>
+          <div class="text-lg font-black tracking-wide text-white leading-tight">PUEN<span class="text-[#F26522]">FIT</span></div>
+          <div class="text-xs text-slate-300 mt-0.5">Trainer Workspace</div>
         </div>
       </div>
 
       <nav class="flex-1 p-3 space-y-1 text-xs font-semibold">
-        <button onclick="switchTab('calendar')" data-tab="calendar" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer bg-blue-600 text-white">
+        <button onclick="switchTab('calendar')" data-tab="calendar" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer bg-[#F26522] text-white">
           <span>📅 ตารางนัด (ปฏิทิน)</span>
-          <span id="badge-req-desk" class="hidden px-1.5 py-0.5 rounded-full bg-white text-blue-600 text-xs font-black">0</span>
+          <span id="badge-req-desk" class="hidden px-1.5 py-0.5 rounded-full bg-white text-[#F26522] text-xs font-black">0</span>
         </button>
-        <button onclick="switchTab('availability')" data-tab="availability" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <button onclick="switchTab('availability')" data-tab="availability" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-200 hover:bg-white/10">
           <span>🕐 ตั้งค่าคิวว่าง</span>
         </button>
-        <button onclick="switchTab('checkin')" data-tab="checkin" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <button onclick="switchTab('checkin')" data-tab="checkin" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-200 hover:bg-white/10">
           <span>✍️ เซ็นรับ & ตัดครั้ง</span>
-          <span id="badge-chk-desk" class="hidden px-1.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-xs font-bold">0</span>
+          <span id="badge-chk-desk" class="hidden px-1.5 py-0.5 rounded-full bg-[#F26522]/25 text-orange-300 text-xs font-bold">0</span>
         </button>
-        <button onclick="switchTab('clients')" data-tab="clients" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <button onclick="switchTab('clients')" data-tab="clients" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-200 hover:bg-white/10">
           <span>👥 ลูกค้า & เช็กคอร์ส</span>
-          <span id="badge-low-desk" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-bold">0</span>
+          <span id="badge-low-desk" class="hidden px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-xs font-bold">0</span>
         </button>
-        <button onclick="switchTab('packages')" data-tab="packages" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <button onclick="switchTab('packages')" data-tab="packages" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-200 hover:bg-white/10">
           <span>📦 แพ็คเกจเทรน</span>
         </button>
-        <div class="pt-4 mt-4 border-t border-slate-200 dark:border-slate-800">
+        <div class="pt-4 mt-4 border-t border-white/10">
           <div class="px-3 pb-1.5 text-xs text-slate-400 uppercase tracking-wider">ลิงก์สำหรับลูกค้า</div>
-          <a href="/client" target="_blank" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition">
+          <a href="/client" target="_blank" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-orange-300 hover:bg-white/10 transition">
             <span>📱 เปิดหน้าลูกค้า (/client)</span>
             <span>↗</span>
           </a>
         </div>
       </nav>
 
-      <div class="p-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
-        <button onclick="openSellModal()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer shadow-sm">
+      <div class="p-4 border-t border-white/10 space-y-2">
+        <button onclick="openSellModal()" class="w-full py-2.5 rounded-xl bg-[#F26522] hover:bg-[#D95316] text-white text-xs font-bold transition cursor-pointer shadow-sm">
           + ขายแพ็คเกจ / ออกบิล
         </button>
-        <button onclick="openNewApptModal()" class="w-full py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer">
+        <button onclick="openNewApptModal()" class="w-full py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition cursor-pointer">
           + ลงนัดเทรนใหม่
         </button>
       </div>
@@ -88,7 +90,7 @@
     <div class="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
       <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
-          <img src="/logo-icon.jpg" alt="PUENFIT" class="lg:hidden w-8 h-8 rounded-lg object-contain bg-white p-0.5 border border-slate-200 dark:border-slate-700 shrink-0" />
+          <div class="lg:hidden w-10 h-10 rounded-xl bg-white overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0"><img src="/logo-icon.jpg" alt="PUENFIT" class="w-full h-full object-cover scale-125" /></div>
           <h1 id="page-title" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">ตารางนัด (ปฏิทิน)</h1>
         </div>
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -511,8 +513,8 @@
       document.querySelectorAll('.nav-item').forEach(btn => {
         const active = btn.dataset.tab === tab;
         btn.className = active
-          ? 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer bg-blue-600 text-white'
-          : 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800';
+          ? 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer bg-[#F26522] text-white'
+          : 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition cursor-pointer text-slate-200 hover:bg-white/10';
       });
       document.querySelectorAll('.mob-item').forEach(btn => {
         const active = btn.dataset.tab === tab;
