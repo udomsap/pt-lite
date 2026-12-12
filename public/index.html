@@ -520,6 +520,10 @@
         </div>
       </div>
       <div>
+        <label class="text-slate-500 font-semibold block mb-1">📍 สถานที่เทรน</label>
+        <input id="nc-location" type="text" placeholder="เช่น PUENFIT Studio, Fitness First, คอนโดลูกค้า" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+      </div>
+      <div>
         <label class="text-slate-500 font-semibold block mb-1">ผู้ติดต่อกรณีฉุกเฉิน (ชื่อ + เบอร์โทร)</label>
         <input id="nc-emergency" type="text" placeholder="เช่น คุณแม่ 081-xxx-xxxx" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
       </div>
@@ -759,8 +763,8 @@
             return `
               <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs">
                 <div class="min-w-0">
-                  <div class="font-bold text-sm text-slate-900 dark:text-white truncate">${a.time} น. — คุณ${c ? c.name : '-'}</div>
-                  <div class="text-slate-500 dark:text-slate-400">${c ? c.pkg_name : '-'} · ${badge}</div>
+                  <div class="font-bold text-sm text-slate-900 dark:text-white truncate">${a.time} น. — คุณ${c ? esc(c.name) : '-'}</div>
+                  <div class="text-slate-500 dark:text-slate-400">${c ? esc(c.pkg_name) : '-'} · ${badge}${c && c.training_location ? ` · 📍 ${esc(c.training_location)}` : ''}</div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                   ${a.status === 'requested'
@@ -1024,7 +1028,7 @@
                         ? `<span class="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold">LINE ผูกแล้ว ✓</span>`
                         : `<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs font-semibold">ยังไม่ผูก LINE</span>`}
                     </div>
-                    <div class="text-xs text-slate-500 mt-0.5">${c.phone ? `📞 ${c.phone}` : ''}${c.line_id ? ` · LINE: ${c.line_id}` : ''}</div>
+                    <div class="text-xs text-slate-500 mt-0.5">${c.phone ? `📞 ${esc(c.phone)}` : ''}${c.line_id ? ` · LINE: ${esc(c.line_id)}` : ''}${c.training_location ? ` · 📍 ${esc(c.training_location)}` : ''}</div>
                     <div class="text-xs text-slate-500">${c.pkg_name} · หมดอายุ ${fmtThaiDate(c.expiry, true)}</div>
                     ${(c.dob || c.occupation || c.emergency_contact) ? `<div class="text-[11px] text-slate-400 mt-0.5">${[c.dob ? `เกิด ${fmtThaiDate(c.dob, true)}` : '', c.occupation ? `อาชีพ: ${c.occupation}` : '', c.emergency_contact ? `ฉุกเฉิน: ${c.emergency_contact}` : ''].filter(Boolean).join(' · ')}</div>` : ''}
                   </div>
@@ -1520,6 +1524,7 @@
       document.getElementById('nc-dob').value = c.dob || '';
       document.getElementById('nc-occupation').value = c.occupation || '';
       document.getElementById('nc-emergency').value = c.emergency_contact || '';
+      document.getElementById('nc-location').value = c.training_location || '';
       openModal('add-client-modal');
     }
     async function confirmAddClient() {
@@ -1529,11 +1534,12 @@
       const dob = document.getElementById('nc-dob').value;
       const occupation = document.getElementById('nc-occupation').value.trim();
       const emergency_contact = document.getElementById('nc-emergency').value.trim();
+      const training_location = document.getElementById('nc-location').value.trim();
       if (!name) { showToast('กรุณากรอกชื่อลูกค้า'); return; }
       if (editingClientId) {
         await apiFetch(`/api/clients/${editingClientId}`, {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, phone, line_id, dob, occupation, emergency_contact })
+          body: JSON.stringify({ name, phone, line_id, dob, occupation, emergency_contact, training_location })
         });
         editingClientId = null;
         document.getElementById('client-modal-title').textContent = 'เพิ่มลูกค้าใหม่';
@@ -1542,9 +1548,9 @@
       }
       await apiFetch('/api/clients', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, phone, line_id, dob, occupation, emergency_contact })
+        body: JSON.stringify({ name, phone, line_id, dob, occupation, emergency_contact, training_location })
       });
-      ['nc-name', 'nc-phone', 'nc-line-id', 'nc-dob', 'nc-occupation', 'nc-emergency'].forEach(id => document.getElementById(id).value = '');
+      ['nc-name', 'nc-phone', 'nc-line-id', 'nc-dob', 'nc-occupation', 'nc-emergency', 'nc-location'].forEach(id => document.getElementById(id).value = '');
       closeModal('add-client-modal'); await loadState(); showToast(`เพิ่มลูกค้าคุณ${name} แล้ว`);
     }
 

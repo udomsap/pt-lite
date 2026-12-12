@@ -18,6 +18,7 @@ export async function ensureSchema(db) {
     "ALTER TABLE clients ADD COLUMN dob TEXT DEFAULT ''",
     "ALTER TABLE clients ADD COLUMN occupation TEXT DEFAULT ''",
     "ALTER TABLE clients ADD COLUMN emergency_contact TEXT DEFAULT ''",
+    "ALTER TABLE clients ADD COLUMN training_location TEXT DEFAULT ''",
     "ALTER TABLE bills ADD COLUMN paid_amount INTEGER DEFAULT 0",
     "ALTER TABLE bills ADD COLUMN payment_status TEXT DEFAULT 'paid'",
     "ALTER TABLE bills ADD COLUMN sessions INTEGER DEFAULT 0",
