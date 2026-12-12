@@ -284,17 +284,44 @@
 
   <!-- MODALS -->
   <div id="sig-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
-      <div class="flex justify-between items-center"><h3 class="text-sm font-black">✍️ เซ็นรับหลังเทรนเสร็จ</h3><button onclick="closeModal('sig-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
+    <div class="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3.5 text-xs shadow-2xl">
+      <div class="flex justify-between items-center"><h3 class="text-sm font-black">✍️ บันทึกท่าเทรน & เซ็นรับ</h3><button onclick="closeModal('sig-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
       <div id="sig-info" class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"></div>
+
+      <!-- Workout / Exercise Log before Signing -->
+      <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
+        <div class="font-bold text-slate-700 dark:text-slate-200">🏋️ ท่าที่เทรนในครั้งนี้ (ก่อนให้ลูกค้าเซ็นรับ)</div>
+        <div class="grid grid-cols-[1fr_1fr_auto] gap-1.5">
+          <input id="wk-ex-name" type="text" placeholder="ชื่อท่า เช่น Bench Press" class="h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+          <input id="wk-ex-detail" type="text" placeholder="เซต/ครั้ง/นน. เช่น 3x12 40kg" class="h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+          <button type="button" onclick="addWorkoutExercise()" class="h-9 px-3 rounded-lg bg-[#162544] text-white font-bold cursor-pointer">+ เพิ่มท่า</button>
+        </div>
+        <div id="wk-ex-list" class="space-y-1"></div>
+        <textarea id="sig-workout-note" rows="2" placeholder="โน้ตเพิ่มเติม (เช่น โฟกัสฟอร์มหลังตรง, น้ำหนักตัว 68kg)..." class="w-full p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"></textarea>
+      </div>
+
       <div class="space-y-1.5">
         <div class="flex justify-between font-semibold"><span>ลายเซ็นลูกค้า:</span><button onclick="clearSig()" class="text-blue-600 dark:text-blue-400 underline cursor-pointer">ล้างลายเซ็น</button></div>
-        <canvas id="sig-canvas" width="460" height="200" class="w-full h-48 sm:h-52 rounded-xl border-2 border-dashed border-slate-300 bg-white cursor-crosshair"></canvas>
+        <canvas id="sig-canvas" width="460" height="200" class="w-full h-44 sm:h-48 rounded-xl border-2 border-dashed border-slate-300 bg-white cursor-crosshair"></canvas>
       </div>
       <div class="flex gap-2 justify-end pt-1">
         <button onclick="closeModal('sig-modal')" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer">ยกเลิก</button>
         <button onclick="confirmSigAndDeduct()" class="px-5 py-2 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">ยืนยันลายเซ็น & ตัด 1 ครั้ง</button>
       </div>
+    </div>
+  </div>
+
+  <!-- CLIENT TRAINING HISTORY MODAL -->
+  <div id="client-history-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 text-xs shadow-2xl">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div>
+          <h3 id="ch-title" class="text-base font-black">📋 ประวัติการเทรน</h3>
+          <div id="ch-sub" class="text-xs text-slate-500"></div>
+        </div>
+        <button onclick="closeModal('client-history-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button>
+      </div>
+      <div id="ch-list" class="space-y-3"></div>
     </div>
   </div>
 
@@ -829,9 +856,12 @@
                 ? `<span class="text-slate-400 font-semibold">— ยกเลิกแล้ว</span>`
                 : `<span class="text-rose-500 font-semibold">✕ ปฏิเสธแล้ว</span>`;
             return `
-              <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-                <div><strong>คุณ${c ? c.name : '-'}</strong> · ${fmtThaiDate(a.date, true)} (${a.time} น.) ${stBadge}</div>
-                ${a.signature_data ? `<button onclick="viewSig('${a.id}')" class="text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer">ดูลายเซ็น</button>` : ''}
+              <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-start justify-between gap-2 text-xs">
+                <div>
+                  <div><strong>คุณ${c ? c.name : '-'}</strong> · ${fmtThaiDate(a.date, true)} (${a.time} น.) ${stBadge}</div>
+                  ${a.workout_log ? `<div class="text-slate-500 dark:text-slate-400 mt-1 whitespace-pre-line">🏋️ ${a.workout_log}</div>` : ''}
+                </div>
+                ${a.signature_data ? `<button onclick="viewSig('${a.id}')" class="text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer shrink-0">ดูลายเซ็น</button>` : ''}
               </div>
             `;
           }).join('');
@@ -863,6 +893,7 @@
                 <div class="flex justify-between items-center pt-1 text-xs">
                   <span class="${rem <= 2 ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400'}">${rem <= 2 ? '⚠ ควรเตือนซื้อคอร์สเพิ่ม' : 'สถานะปกติ'}</span>
                   <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="openClientHistoryModal('${c.id}')" class="h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold transition cursor-pointer">📋 ประวัติเทรน</button>
                     <button onclick="openClientBillsModal('${c.id}')" class="h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold transition cursor-pointer">🧾 บิล & ชำระเงิน</button>
                     <button onclick="openNewApptModal(selectedDate); document.getElementById('na-client').value='${c.id}'" class="h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold transition cursor-pointer">+ นัดเทรน</button>
                     <button onclick="openSellModal('${c.id}')" class="h-9 px-3 rounded-xl bg-blue-600 text-white font-semibold transition cursor-pointer">ซื้อคอร์ส</button>
@@ -924,20 +955,79 @@
     sigCanvas.addEventListener('touchstart', startSig, { passive: false }); sigCanvas.addEventListener('touchmove', moveSig, { passive: false }); window.addEventListener('touchend', () => isDrawingSig = false);
     function clearSig() { sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height); }
 
+    let activeWorkoutExercises = [];
+    function renderWorkoutExList() {
+      const el = document.getElementById('wk-ex-list');
+      if (!el) return;
+      el.innerHTML = activeWorkoutExercises.map((item, idx) => `
+        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+          <span>• <strong>${item.name}</strong>${item.detail ? ' — ' + item.detail : ''}</span>
+          <button type="button" onclick="removeWorkoutEx(${idx})" class="text-slate-400 hover:text-rose-500 cursor-pointer">✕</button>
+        </div>
+      `).join('');
+    }
+    function addWorkoutExercise() {
+      const name = document.getElementById('wk-ex-name').value.trim();
+      const detail = document.getElementById('wk-ex-detail').value.trim();
+      if (!name) return;
+      activeWorkoutExercises.push({ name, detail });
+      document.getElementById('wk-ex-name').value = '';
+      document.getElementById('wk-ex-detail').value = '';
+      renderWorkoutExList();
+    }
+    function removeWorkoutEx(idx) {
+      activeWorkoutExercises.splice(idx, 1);
+      renderWorkoutExList();
+    }
+
     function openSigModal(apptId) {
       activeSigApptId = apptId;
+      activeWorkoutExercises = [];
+      renderWorkoutExList();
+      if (document.getElementById('sig-workout-note')) document.getElementById('sig-workout-note').value = '';
       const a = state.appointments.find(x => x.id === apptId);
       const c = getClient(a.client_id);
-      document.getElementById('sig-info').innerHTML = `<strong>ลูกค้า:</strong> คุณ${c.name} · นัด ${a.date} เวลา ${a.time} น.<br/>หลังเซ็นรับจะตัด 1 ครั้ง (คงเหลือ <strong>${c.total_sessions - c.used_sessions - 1}/${c.total_sessions} ครั้ง</strong>)`;
+      document.getElementById('sig-info').innerHTML = `<strong>ลูกค้า:</strong> คุณ${c.name} · นัด ${fmtThaiDate(a.date, true)} เวลา ${a.time} น.<br/>หลังเซ็นรับจะตัด 1 ครั้ง (คงเหลือ <strong>${c.total_sessions - c.used_sessions - 1}/${c.total_sessions} ครั้ง</strong>)`;
       clearSig();
       openModal('sig-modal');
     }
 
     async function confirmSigAndDeduct() {
       const signature_data = sigCanvas.toDataURL('image/png');
-      const res = await fetch(`/api/appointments/${activeSigApptId}/checkin`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signature_data }) });
+      const lines = activeWorkoutExercises.map(e => `${e.name}${e.detail ? ' (' + e.detail + ')' : ''}`);
+      const note = (document.getElementById('sig-workout-note')?.value || '').trim();
+      if (note) lines.push(`โน้ต: ${note}`);
+      const workout_log = lines.join('\n');
+      const res = await fetch(`/api/appointments/${activeSigApptId}/checkin`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ signature_data, workout_log })
+      });
       if (!res.ok) { const d = await res.json(); showToast(d.error || 'ไม่สามารถตัดรอบได้'); return; }
-      closeModal('sig-modal'); await loadState(); showToast('บันทึกลายเซ็น & ตัด 1 ครั้งเรียบร้อย');
+      closeModal('sig-modal'); await loadState(); showToast('บันทึกท่าเทรน ลายเซ็น & ตัด 1 ครั้งเรียบร้อย');
+    }
+
+    function openClientHistoryModal(cid) {
+      const c = getClient(cid);
+      if (!c) return;
+      document.getElementById('ch-title').textContent = `📋 ประวัติการเทรน — คุณ${c.name}`;
+      document.getElementById('ch-sub').textContent = `${c.pkg_name} · ใช้ไปแล้ว ${c.used_sessions}/${c.total_sessions} ครั้ง`;
+      const doneList = state.appointments
+        .filter(a => a.client_id === cid && a.status === 'done')
+        .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+      document.getElementById('ch-list').innerHTML = doneList.length === 0
+        ? `<div class="p-6 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-center text-slate-400">ยังไม่มีประวัติการเทรนที่เซ็นรับแล้ว</div>`
+        : doneList.map((a, idx) => `
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-bold text-sm">ครั้งที่ ${doneList.length - idx} · ${fmtThaiDate(a.date, true)} (${a.time} น.)</div>
+                ${a.signature_data ? `<button onclick="viewSig('${a.id}')" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-blue-600 dark:text-blue-400 font-semibold cursor-pointer">ดูลายเซ็น</button>` : ''}
+              </div>
+              <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 whitespace-pre-line text-slate-600 dark:text-slate-300">
+                ${a.workout_log ? '🏋️ ' + a.workout_log : '<span class="text-slate-400">ไม่ได้บันทึกท่าออกกำลังกายไว้</span>'}
+              </div>
+            </div>
+          `).join('');
+      openModal('client-history-modal');
     }
 
     function viewSig(apptId) {

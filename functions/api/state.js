@@ -8,7 +8,8 @@ export async function onRequestGet({ env }) {
     "ALTER TABLE bills ADD COLUMN paid_amount INTEGER DEFAULT 0",
     "ALTER TABLE bills ADD COLUMN payment_status TEXT DEFAULT 'paid'",
     "ALTER TABLE bills ADD COLUMN sessions INTEGER DEFAULT 0",
-    "ALTER TABLE bills ADD COLUMN promo_name TEXT DEFAULT ''"
+    "ALTER TABLE bills ADD COLUMN promo_name TEXT DEFAULT ''",
+    "ALTER TABLE appointments ADD COLUMN workout_log TEXT DEFAULT ''"
   ];
   for (const sql of migrations) {
     try { await env.DB.prepare(sql).run(); } catch (_) {}
