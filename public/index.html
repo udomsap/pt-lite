@@ -34,6 +34,26 @@
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased transition-colors duration-200 m-0 p-0">
 
+  <!-- TRAINER LOGIN OVERLAY -->
+  <div id="trainer-login-overlay" class="fixed inset-0 z-[100] bg-[#162544] flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 p-6 sm:p-7 space-y-5 shadow-2xl border border-white/10 text-center">
+      <div class="w-16 h-16 rounded-2xl bg-white overflow-hidden shadow-md mx-auto border border-slate-200">
+        <img src="/logo-icon.jpg" alt="PUENFIT" class="w-full h-full object-cover scale-125" />
+      </div>
+      <div>
+        <div class="text-xl font-black tracking-wide text-[#162544] dark:text-white">PUEN<span class="text-[#F26522]">FIT</span></div>
+        <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">กรุณากรอกรหัสผ่านโค้ชเพื่อเข้าสู่ระบบจัดการ</div>
+      </div>
+      <form onsubmit="event.preventDefault(); submitTrainerLogin();" class="space-y-3">
+        <input id="trainer-pin-input" type="password" inputmode="numeric" placeholder="รหัสผ่านโค้ช (ค่าเริ่มต้น: 1234)" class="w-full h-12 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-base font-bold tracking-widest focus:outline-none focus:border-[#F26522]" />
+        <button type="submit" class="w-full h-12 rounded-xl bg-[#F26522] hover:bg-[#D95316] text-white text-sm font-bold cursor-pointer shadow-md transition">
+          🔐 เข้าสู่ระบบโค้ช
+        </button>
+      </form>
+      <p id="trainer-login-err" class="hidden text-xs text-rose-500 font-semibold"></p>
+    </div>
+  </div>
+
   <div class="min-h-screen flex flex-col lg:flex-row">
 
     <!-- DESKTOP SIDEBAR (PUENFIT Navy #162544 + Orange #F26522) -->
@@ -82,6 +102,9 @@
         </button>
         <button onclick="openNewApptModal()" class="w-full py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition cursor-pointer">
           + ลงนัดเทรนใหม่
+        </button>
+        <button onclick="trainerLogout()" class="w-full py-1.5 rounded-xl text-slate-400 hover:text-white text-xs font-semibold transition cursor-pointer">
+          ออกจากระบบ
         </button>
       </div>
     </aside>
@@ -429,7 +452,7 @@
 
   <div id="add-client-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
     <div class="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
-      <div class="flex justify-between items-center"><h3 class="text-sm font-black">เพิ่มลูกค้าใหม่</h3><button onclick="closeModal('add-client-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
+      <div class="flex justify-between items-center"><h3 id="client-modal-title" class="text-sm font-black">เพิ่มลูกค้าใหม่</h3><button onclick="closeModal('add-client-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
       <div>
         <label class="text-slate-500 font-semibold block mb-1">ชื่อลูกค้า *</label>
         <input id="nc-name" type="text" placeholder="เช่น มายด์" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
@@ -574,8 +597,49 @@
       });
     }
 
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    let trainerToken = localStorage.getItem('puenfit_trainer_token') || '';
+    async function apiFetch(url, opts = {}) {
+      const headers = Object.assign({}, opts.headers || {}, { 'X-Trainer-Token': trainerToken });
+      const res = await fetch(url, Object.assign({}, opts, { headers }));
+      if (res.status === 401) {
+        localStorage.removeItem('puenfit_trainer_token');
+        trainerToken = '';
+        document.getElementById('trainer-login-overlay').classList.remove('hidden');
+      }
+      return res;
+    }
+    async function submitTrainerLogin() {
+      const pin = document.getElementById('trainer-pin-input').value.trim();
+      const errEl = document.getElementById('trainer-login-err');
+      errEl.classList.add('hidden');
+      const res = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
+      const data = await res.json();
+      if (!res.ok) { errEl.textContent = data.error || 'รหัสผ่านไม่ถูกต้อง'; errEl.classList.remove('hidden'); return; }
+      trainerToken = data.token;
+      localStorage.setItem('puenfit_trainer_token', trainerToken);
+      document.getElementById('trainer-pin-input').value = '';
+      document.getElementById('trainer-login-overlay').classList.add('hidden');
+      loadState();
+    }
+    function trainerLogout() {
+      localStorage.removeItem('puenfit_trainer_token');
+      trainerToken = '';
+      document.getElementById('trainer-login-overlay').classList.remove('hidden');
+    }
+    async function checkTrainerAuth() {
+      if (!trainerToken) return;
+      const res = await fetch('/api/auth', { headers: { 'X-Trainer-Token': trainerToken } });
+      const data = await res.json();
+      if (data.authenticated) {
+        document.getElementById('trainer-login-overlay').classList.add('hidden');
+        loadState();
+      }
+    }
+
     async function loadState() {
-      const res = await fetch('/api/state');
+      const res = await apiFetch('/api/state');
+      if (!res.ok) return;
       state = await res.json();
       renderAll();
     }
@@ -742,7 +806,7 @@
       const start_time = document.getElementById('av-start').value;
       const end_time = document.getElementById('av-end').value;
       if (!start_time) { showToast('กรุณาระบุเวลาเริ่ม'); return; }
-      await fetch('/api/availability', {
+      await apiFetch('/api/availability', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date: selectedDate, start_time, end_time })
       });
@@ -756,7 +820,7 @@
         afternoon: [{ start_time: '13:00', end_time: '14:00' }, { start_time: '14:30', end_time: '15:30' }, { start_time: '16:00', end_time: '17:00' }],
         evening: [{ start_time: '17:30', end_time: '18:30' }, { start_time: '19:00', end_time: '20:00' }, { start_time: '20:30', end_time: '21:30' }]
       };
-      await fetch('/api/availability', {
+      await apiFetch('/api/availability', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date: selectedDate, slots: presets[period] })
       });
@@ -767,7 +831,7 @@
     async function setDayAvailOpen(isOpen) {
       const slots = (state.availability || []).filter(s => s.date === selectedDate);
       if (slots.length === 0) { showToast('ยังไม่มีรายการคิวในวันนี้'); return; }
-      await fetch('/api/availability', {
+      await apiFetch('/api/availability', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'set_day_open', date: selectedDate, is_open: isOpen })
       });
@@ -776,17 +840,19 @@
     }
 
     async function toggleAvailSlot(id, nextOpen) {
-      await fetch(`/api/availability/${id}`, {
+      const target = (state.availability || []).find(s => s.id === id);
+      if (target) { target.is_open = nextOpen; renderAvailability(); }
+      await apiFetch(`/api/availability/${id}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ is_open: nextOpen })
       });
-      await loadState();
       showToast(nextOpen ? 'เปิดรับคิวแล้ว' : 'ปิดคิวเรียบร้อย');
     }
 
     async function deleteAvailSlot(id) {
-      await fetch(`/api/availability/${id}`, { method: 'DELETE' });
-      await loadState();
+      state.availability = (state.availability || []).filter(s => s.id !== id);
+      renderAvailability();
+      await apiFetch(`/api/availability/${id}`, { method: 'DELETE' });
       showToast('ลบคิวออกจากตารางแล้ว');
     }
 
@@ -921,6 +987,7 @@
                 <div class="flex justify-between items-center pt-1 text-xs">
                   <span class="${rem <= 2 ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400'}">${rem <= 2 ? '⚠ ควรเตือนซื้อคอร์สเพิ่ม' : 'สถานะปกติ'}</span>
                   <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="openEditClientModal('${c.id}')" class="h-9 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold transition cursor-pointer" title="แก้ไขข้อมูลลูกค้า">✏️</button>
                     <button onclick="openClientHistoryModal('${c.id}')" class="h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold transition cursor-pointer">📋 ประวัติเทรน</button>
                     <button onclick="openClientBillsModal('${c.id}')" class="h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold transition cursor-pointer">🧾 บิล & ชำระเงิน</button>
                     <button onclick="openNewApptModal(selectedDate); document.getElementById('na-client').value='${c.id}'" class="h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold transition cursor-pointer">+ นัดเทรน</button>
@@ -977,18 +1044,18 @@
     }
 
     // SIGNATURE PAD
-    let activeSigApptId = null, isDrawingSig = false;
+    let activeSigApptId = null, isDrawingSig = false, hasDrawnSig = false;
     const sigCanvas = document.getElementById('sig-canvas');
     const sigCtx = sigCanvas.getContext('2d');
     function getSigPos(e) {
       const r = sigCanvas.getBoundingClientRect();
       return { x: ((e.touches ? e.touches[0].clientX : e.clientX) - r.left) * (sigCanvas.width / r.width), y: ((e.touches ? e.touches[0].clientY : e.clientY) - r.top) * (sigCanvas.height / r.height) };
     }
-    function startSig(e) { if (e.touches) e.preventDefault(); isDrawingSig = true; const p = getSigPos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); sigCtx.strokeStyle = '#0F172A'; sigCtx.lineWidth = 2.5; sigCtx.lineCap = 'round'; }
+    function startSig(e) { if (e.touches) e.preventDefault(); isDrawingSig = true; hasDrawnSig = true; const p = getSigPos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); sigCtx.strokeStyle = '#0F172A'; sigCtx.lineWidth = 2.5; sigCtx.lineCap = 'round'; }
     function moveSig(e) { if (!isDrawingSig) return; if (e.touches) e.preventDefault(); const p = getSigPos(e); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); }
     sigCanvas.addEventListener('mousedown', startSig); sigCanvas.addEventListener('mousemove', moveSig); window.addEventListener('mouseup', () => isDrawingSig = false);
     sigCanvas.addEventListener('touchstart', startSig, { passive: false }); sigCanvas.addEventListener('touchmove', moveSig, { passive: false }); window.addEventListener('touchend', () => isDrawingSig = false);
-    function clearSig() { sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height); }
+    function clearSig() { hasDrawnSig = false; sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height); }
 
     let activeWorkoutExercises = [];
     function renderWorkoutExList() {
@@ -1017,7 +1084,7 @@
     }
     async function deleteSig(apptId) {
       if (!confirm('ยืนยันการลบลายเซ็น? (ระบบจะคืน 1 ครั้งให้ลูกค้าและย้ายคิวกลับไปรอเซ็นใหม่)')) return;
-      await fetch(`/api/appointments/${apptId}/checkin`, { method: 'DELETE' });
+      await apiFetch(`/api/appointments/${apptId}/checkin`, { method: 'DELETE' });
       await loadState();
       showToast('ลบลายเซ็นและคืน 1 ครั้งเรียบร้อย');
     }
@@ -1039,12 +1106,13 @@
     }
 
     async function confirmSigAndDeduct() {
+      if (!hasDrawnSig) { showToast('กรุณาให้ลูกค้าเซ็นชื่อลงในกรอบก่อนยืนยัน'); return; }
       const signature_data = sigCanvas.toDataURL('image/png');
       const lines = activeWorkoutExercises.map(e => `${e.name}${e.detail ? ' (' + e.detail + ')' : ''}`);
       const note = (document.getElementById('sig-workout-note')?.value || '').trim();
       if (note) lines.push(`โน้ต: ${note}`);
       const workout_log = lines.join('\n');
-      const res = await fetch(`/api/appointments/${activeSigApptId}/checkin`, {
+      const res = await apiFetch(`/api/appointments/${activeSigApptId}/checkin`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ signature_data, workout_log })
       });
@@ -1076,25 +1144,26 @@
       openModal('client-history-modal');
     }
 
-    function viewSig(apptId) {
+    async function viewSig(apptId) {
       const a = state.appointments.find(x => x.id === apptId);
       const c = getClient(a.client_id);
       document.getElementById('sig-view-meta').textContent = `ลูกค้า: คุณ${c ? c.name : '-'} · วันที่ ${fmtThaiDate(a.date, true)} เวลา ${a.time} น.`;
       const imgEl = document.getElementById('sig-view-img');
-      if (a.signature_data) {
-        imgEl.src = a.signature_data;
+      imgEl.classList.add('hidden');
+      openModal('sig-view-modal');
+      const res = await apiFetch(`/api/appointments/${apptId}/signature`);
+      const data = res.ok ? await res.json() : {};
+      if (data.signature_data) {
+        imgEl.src = data.signature_data;
         imgEl.classList.remove('hidden');
       } else {
-        imgEl.src = '';
-        imgEl.classList.add('hidden');
         document.getElementById('sig-view-meta').textContent += ' (ไม่มีภาพลายเซ็น — รายการ Demo)';
       }
-      openModal('sig-view-modal');
     }
 
     async function updateApptStatus(id, status) {
       if ((status === 'cancelled' || status === 'rejected') && !confirm(status === 'cancelled' ? 'ยืนยันการยกเลิกนัดหมายนี้?' : 'ยืนยันการปฏิเสธคำขอนัดนี้?')) return;
-      const res = await fetch(`/api/appointments/${id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      const res = await apiFetch(`/api/appointments/${id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
       if (!res.ok) { const d = await res.json(); showToast(d.error || 'อัปเดตสถานะไม่สำเร็จ'); return; }
       await loadState();
       const labels = { confirmed: 'ยืนยันนัดหมายแล้ว', rejected: 'ปฏิเสธคำขอนัดแล้ว (คืนคิวว่าง)', cancelled: 'ยกเลิกนัดหมายแล้ว (คืนคิวว่าง)' };
@@ -1156,7 +1225,7 @@
       const promo_id = document.getElementById('sell-promo')?.value || '';
       const paid_amount = document.getElementById('sell-paid').value;
       if (!client_id) { showToast('กรุณาเลือกลูกค้าก่อนออกบิล'); return; }
-      const res = await fetch('/api/bills', {
+      const res = await apiFetch('/api/bills', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ client_id, package_id, custom_name, custom_sessions, custom_price, promo_id, paid_amount })
       });
@@ -1178,7 +1247,7 @@
       const discount_value = document.getElementById('pr-value').value;
       const bonus_sessions = document.getElementById('pr-bonus').value;
       if (!name) { showToast('กรุณากรอกชื่อโปรโมชั่น'); return; }
-      await fetch('/api/promotions', {
+      await apiFetch('/api/promotions', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, promo_condition, min_amount, target_pkg_id, discount_type, discount_value, bonus_sessions })
       });
@@ -1186,11 +1255,11 @@
       closeModal('promo-modal'); await loadState(); showToast('เพิ่มโปรโมชั่นใหม่แล้ว');
     }
     async function togglePromo(id, active) {
-      await fetch(`/api/promotions/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active }) });
+      await apiFetch(`/api/promotions/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active }) });
       await loadState();
     }
     async function deletePromo(id) {
-      await fetch(`/api/promotions/${id}`, { method: 'DELETE' });
+      await apiFetch(`/api/promotions/${id}`, { method: 'DELETE' });
       await loadState(); showToast('ลบโปรโมชั่นแล้ว');
     }
 
@@ -1255,7 +1324,7 @@
     async function addInstallmentPayment(billId, remain) {
       const val = prompt(`กรอกยอดที่รับชำระเพิ่ม (ยอดค้างชำระ ${remain.toLocaleString()} บาท):`, remain);
       if (!val || Number(val) <= 0) return;
-      await fetch(`/api/bills/${billId}/pay`, {
+      await apiFetch(`/api/bills/${billId}/pay`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount: Number(val) })
       });
@@ -1264,7 +1333,7 @@
     }
 
     async function verifyPayment(payId) {
-      await fetch(`/api/payments/${payId}/verify`, { method: 'POST' });
+      await apiFetch(`/api/payments/${payId}/verify`, { method: 'POST' });
       await loadState();
       showToast('ยืนยันรับเงินและอัปเดตยอดบิลแล้ว');
     }
@@ -1272,10 +1341,24 @@
     async function confirmAddPkg() {
       const name = document.getElementById('np-name').value.trim(), sessions = document.getElementById('np-sessions').value, price = document.getElementById('np-price').value;
       if (!name || !sessions || !price) return;
-      await fetch('/api/packages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, sessions, price }) });
+      await apiFetch('/api/packages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, sessions, price }) });
       document.getElementById('np-name').value = ''; closeModal('pkg-modal'); await loadState(); showToast('เพิ่มแพ็คเกจใหม่แล้ว');
     }
 
+    let editingClientId = null;
+    function openEditClientModal(cid) {
+      const c = getClient(cid);
+      if (!c) return;
+      editingClientId = cid;
+      document.getElementById('client-modal-title').textContent = `แก้ไขข้อมูล — คุณ${c.name}`;
+      document.getElementById('nc-name').value = c.name || '';
+      document.getElementById('nc-phone').value = c.phone || '';
+      document.getElementById('nc-line-id').value = c.line_id || '';
+      document.getElementById('nc-dob').value = c.dob || '';
+      document.getElementById('nc-occupation').value = c.occupation || '';
+      document.getElementById('nc-emergency').value = c.emergency_contact || '';
+      openModal('add-client-modal');
+    }
     async function confirmAddClient() {
       const name = document.getElementById('nc-name').value.trim();
       const phone = document.getElementById('nc-phone').value.trim();
@@ -1284,7 +1367,17 @@
       const occupation = document.getElementById('nc-occupation').value.trim();
       const emergency_contact = document.getElementById('nc-emergency').value.trim();
       if (!name) { showToast('กรุณากรอกชื่อลูกค้า'); return; }
-      await fetch('/api/clients', {
+      if (editingClientId) {
+        await apiFetch(`/api/clients/${editingClientId}`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, phone, line_id, dob, occupation, emergency_contact })
+        });
+        editingClientId = null;
+        document.getElementById('client-modal-title').textContent = 'เพิ่มลูกค้าใหม่';
+        closeModal('add-client-modal'); await loadState(); showToast(`อัปเดตข้อมูลคุณ${name} แล้ว`);
+        return;
+      }
+      await apiFetch('/api/clients', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, phone, line_id, dob, occupation, emergency_contact })
       });
@@ -1301,7 +1394,7 @@
       const date = document.getElementById('na-date').value;
       if (!client_id) { showToast('กรุณาเลือกลูกค้าก่อนลงนัด'); return; }
       if (!date) { showToast('กรุณาเลือกวันที่นัดหมาย'); return; }
-      const res = await fetch('/api/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id, date, time: document.getElementById('na-time').value, status: 'confirmed' }) });
+      const res = await apiFetch('/api/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id, date, time: document.getElementById('na-time').value, status: 'confirmed' }) });
       if (!res.ok) { const d = await res.json(); showToast(d.error || 'ลงนัดไม่สำเร็จ'); return; }
       selectedDate = date; closeModal('new-appt-modal'); await loadState(); showToast('ลงนัดหมายใหม่แล้ว');
     }
@@ -1325,7 +1418,7 @@
       openModal('bill-modal');
     }
 
-    loadState();
+    checkTrainerAuth();
   </script>
 </body>
 </html>

@@ -1,3 +1,5 @@
+import { thaiTodayISO } from '../../../_lib/db.js';
+
 export async function onRequestPost({ request, env, params }) {
   const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(params.id).first();
   if (!bill) return Response.json({ error: 'ไม่พบบิลนี้' }, { status: 404 });
@@ -9,7 +11,7 @@ export async function onRequestPost({ request, env, params }) {
   const currentPaid = Number(bill.paid_amount ?? bill.amount);
   const newPaid = Math.min(Number(bill.amount), currentPaid + addAmt);
   const newStatus = newPaid >= Number(bill.amount) ? 'paid' : 'partial';
-  const today = new Date().toISOString().slice(0, 10);
+  const today = thaiTodayISO(0);
 
   await env.DB.batch([
     env.DB.prepare('INSERT INTO bill_payments (id, bill_id, client_id, amount, paid_at, note, status) VALUES (?, ?, ?, ?, ?, ?, ?)')

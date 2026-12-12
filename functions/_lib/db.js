@@ -1,0 +1,39 @@
+let schemaReady = false;
+
+export function thaiTodayISO(offsetDays = 0) {
+  const d = new Date(Date.now() + 7 * 3600000 + offsetDays * 86400000);
+  return d.toISOString().slice(0, 10);
+}
+
+export function thaiNowStr() {
+  const d = new Date(Date.now() + 7 * 3600000);
+  return d.toISOString().slice(0, 16).replace('T', ' ');
+}
+
+export async function ensureSchema(db) {
+  if (schemaReady) return;
+  const migrations = [
+    "ALTER TABLE clients ADD COLUMN line_user_id TEXT DEFAULT ''",
+    "ALTER TABLE clients ADD COLUMN line_id TEXT DEFAULT ''",
+    "ALTER TABLE clients ADD COLUMN dob TEXT DEFAULT ''",
+    "ALTER TABLE clients ADD COLUMN occupation TEXT DEFAULT ''",
+    "ALTER TABLE clients ADD COLUMN emergency_contact TEXT DEFAULT ''",
+    "ALTER TABLE bills ADD COLUMN paid_amount INTEGER DEFAULT 0",
+    "ALTER TABLE bills ADD COLUMN payment_status TEXT DEFAULT 'paid'",
+    "ALTER TABLE bills ADD COLUMN sessions INTEGER DEFAULT 0",
+    "ALTER TABLE bills ADD COLUMN promo_name TEXT DEFAULT ''",
+    "ALTER TABLE appointments ADD COLUMN workout_log TEXT DEFAULT ''",
+    "ALTER TABLE promotions ADD COLUMN promo_condition TEXT NOT NULL DEFAULT 'no_min'",
+    "ALTER TABLE promotions ADD COLUMN min_amount INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE promotions ADD COLUMN target_pkg_id TEXT NOT NULL DEFAULT ''"
+  ];
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS availability_slots (id TEXT PRIMARY KEY, date TEXT NOT NULL, start_time TEXT NOT NULL, end_time TEXT DEFAULT '', is_open INTEGER NOT NULL DEFAULT 1, note TEXT DEFAULT '')`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS bill_payments (id TEXT PRIMARY KEY, bill_id TEXT NOT NULL, client_id TEXT NOT NULL, amount INTEGER NOT NULL, paid_at TEXT NOT NULL, note TEXT DEFAULT '', slip_data TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'verified')`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS promotions (id TEXT PRIMARY KEY, name TEXT NOT NULL, discount_type TEXT NOT NULL DEFAULT 'amount', discount_value INTEGER NOT NULL DEFAULT 0, bonus_sessions INTEGER NOT NULL DEFAULT 0, promo_condition TEXT NOT NULL DEFAULT 'no_min', min_amount INTEGER NOT NULL DEFAULT 0, target_pkg_id TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1)`)
+  ]);
+  for (const sql of migrations) {
+    try { await db.prepare(sql).run(); } catch (_) {}
+  }
+  schemaReady = true;
+}

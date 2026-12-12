@@ -1,32 +1,8 @@
-async function ensureClientLineColumn(db) {
-  try {
-    await db.prepare("ALTER TABLE clients ADD COLUMN line_user_id TEXT DEFAULT ''").run();
-  } catch (_) {}
-  await db.prepare(`
-    CREATE TABLE IF NOT EXISTS availability_slots (
-      id TEXT PRIMARY KEY,
-      date TEXT NOT NULL,
-      start_time TEXT NOT NULL,
-      end_time TEXT DEFAULT '',
-      is_open INTEGER NOT NULL DEFAULT 1,
-      note TEXT DEFAULT ''
-    )
-  `).run();
-}
-
-async function verifyLineToken(request) {
-  const auth = request.headers.get('Authorization') || '';
-  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
-  if (!token) return null;
-  const res = await fetch('https://api.line.me/v2/profile', {
-    headers: { Authorization: `Bearer ${token}` }
-  });
-  if (!res.ok) return null;
-  return await res.json(); // { userId, displayName, pictureUrl }
-}
+import { ensureSchema } from '../_lib/db.js';
+import { verifyLineToken } from '../_lib/auth.js';
 
 export async function onRequestGet({ request, env }) {
-  await ensureClientLineColumn(env.DB);
+  await ensureSchema(env.DB);
   const profile = await verifyLineToken(request);
   if (!profile || !profile.userId) {
     return Response.json({ error: 'Unauthorized: Invalid LINE token' }, { status: 401 });
@@ -43,7 +19,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   const [appointments, bills, availability, bookedSlots, packages] = await Promise.all([
-    env.DB.prepare('SELECT id, date, time, status FROM appointments WHERE client_id = ? ORDER BY date ASC, time ASC')
+    env.DB.prepare('SELECT id, date, time, status, workout_log FROM appointments WHERE client_id = ? ORDER BY date ASC, time ASC')
       .bind(client.id).all(),
     env.DB.prepare('SELECT id, date, pkg_name, amount, paid_amount, payment_status, sessions FROM bills WHERE client_id = ? ORDER BY rowid DESC')
       .bind(client.id).all(),
