@@ -290,11 +290,18 @@
 
       <!-- Workout / Exercise Log before Signing -->
       <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
-        <div class="font-bold text-slate-700 dark:text-slate-200">🏋️ ท่าที่เทรนในครั้งนี้ (ก่อนให้ลูกค้าเซ็นรับ)</div>
-        <div class="grid grid-cols-[1fr_1fr_auto] gap-1.5">
-          <input id="wk-ex-name" type="text" placeholder="ชื่อท่า เช่น Bench Press" class="h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
-          <input id="wk-ex-detail" type="text" placeholder="เซต/ครั้ง/นน. เช่น 3x12 40kg" class="h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
-          <button type="button" onclick="addWorkoutExercise()" class="h-9 px-3 rounded-lg bg-[#162544] text-white font-bold cursor-pointer">+ เพิ่มท่า</button>
+        <div class="flex items-center justify-between">
+          <div class="font-bold text-slate-700 dark:text-slate-200">🏋️ ท่าที่เทรนในครั้งนี้ (เพิ่มได้หลายท่า)</div>
+          <span class="text-[11px] text-slate-400">กด "+ เพิ่มท่า" เพื่อเพิ่มท่าถัดไป</span>
+        </div>
+        <div class="space-y-1.5">
+          <input id="wk-ex-name" type="text" placeholder="ชื่อท่า เช่น Bench Press, Squat, Lat Pulldown" class="w-full h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold" />
+          <div class="grid grid-cols-3 gap-1.5">
+            <input id="wk-ex-sets" type="number" placeholder="จำนวนเซต (เช่น 3)" class="h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+            <input id="wk-ex-reps" type="text" placeholder="ครั้ง/เซต (เช่น 12)" class="h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+            <input id="wk-ex-weight" type="text" placeholder="นน. kg (40 หรือ 30/35/40)" class="h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+          </div>
+          <button type="button" onclick="addWorkoutExercise()" class="w-full h-9 rounded-lg bg-[#162544] hover:bg-[#1e325c] text-white font-bold cursor-pointer">+ เพิ่มท่านี้ลงรายการ</button>
         </div>
         <div id="wk-ex-list" class="space-y-1"></div>
         <textarea id="sig-workout-note" rows="2" placeholder="โน้ตเพิ่มเติม (เช่น โฟกัสฟอร์มหลังตรง, น้ำหนักตัว 68kg)..." class="w-full p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"></textarea>
@@ -861,7 +868,10 @@
                   <div><strong>คุณ${c ? c.name : '-'}</strong> · ${fmtThaiDate(a.date, true)} (${a.time} น.) ${stBadge}</div>
                   ${a.workout_log ? `<div class="text-slate-500 dark:text-slate-400 mt-1 whitespace-pre-line">🏋️ ${a.workout_log}</div>` : ''}
                 </div>
-                ${a.signature_data ? `<button onclick="viewSig('${a.id}')" class="text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer shrink-0">ดูลายเซ็น</button>` : ''}
+                <div class="flex items-center gap-2 shrink-0">
+                  ${a.signature_data ? `<button onclick="viewSig('${a.id}')" class="text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer">ดูลายเซ็น</button>` : ''}
+                  ${a.status === 'done' ? `<button onclick="deleteSig('${a.id}')" class="text-rose-500 hover:underline font-semibold cursor-pointer">ลบลายเซ็น</button>` : ''}
+                </div>
               </div>
             `;
           }).join('');
@@ -968,12 +978,23 @@
     }
     function addWorkoutExercise() {
       const name = document.getElementById('wk-ex-name').value.trim();
-      const detail = document.getElementById('wk-ex-detail').value.trim();
-      if (!name) return;
-      activeWorkoutExercises.push({ name, detail });
-      document.getElementById('wk-ex-name').value = '';
-      document.getElementById('wk-ex-detail').value = '';
+      const sets = document.getElementById('wk-ex-sets').value.trim();
+      const reps = document.getElementById('wk-ex-reps').value.trim();
+      const weight = document.getElementById('wk-ex-weight').value.trim();
+      if (!name) { showToast('กรุณากรอกชื่อท่าออกกำลังกาย'); return; }
+      const parts = [];
+      if (sets) parts.push(`${sets} เซต`);
+      if (reps) parts.push(`${reps} ครั้ง/เซต`);
+      if (weight) parts.push(`นน. ${weight} kg`);
+      activeWorkoutExercises.push({ name, detail: parts.join(' · ') });
+      ['wk-ex-name', 'wk-ex-sets', 'wk-ex-reps', 'wk-ex-weight'].forEach(id => document.getElementById(id).value = '');
       renderWorkoutExList();
+    }
+    async function deleteSig(apptId) {
+      if (!confirm('ยืนยันการลบลายเซ็น? (ระบบจะคืน 1 ครั้งให้ลูกค้าและย้ายคิวกลับไปรอเซ็นใหม่)')) return;
+      await fetch(`/api/appointments/${apptId}/checkin`, { method: 'DELETE' });
+      await loadState();
+      showToast('ลบลายเซ็นและคืน 1 ครั้งเรียบร้อย');
     }
     function removeWorkoutEx(idx) {
       activeWorkoutExercises.splice(idx, 1);

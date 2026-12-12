@@ -21,3 +21,19 @@ export async function onRequestPost({ request, env, params }) {
 
   return Response.json({ ok: true, checked_in_at: now });
 }
+
+export async function onRequestDelete({ env, params }) {
+  const appt = await env.DB.prepare('SELECT * FROM appointments WHERE id = ?').bind(params.id).first();
+  if (!appt) return Response.json({ error: 'ไม่พบนัดหมายนี้' }, { status: 404 });
+
+  const stmts = [
+    env.DB.prepare("UPDATE appointments SET status = 'confirmed', signature_data = '', checked_in_at = '' WHERE id = ?").bind(params.id)
+  ];
+  if (appt.status === 'done') {
+    stmts.push(
+      env.DB.prepare('UPDATE clients SET used_sessions = MAX(0, used_sessions - 1) WHERE id = ?').bind(appt.client_id)
+    );
+  }
+  await env.DB.batch(stmts);
+  return Response.json({ ok: true, refunded: appt.status === 'done' });
+}

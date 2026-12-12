@@ -8,7 +8,8 @@ export async function onRequestPost({ env }) {
     "ALTER TABLE bills ADD COLUMN paid_amount INTEGER DEFAULT 0",
     "ALTER TABLE bills ADD COLUMN payment_status TEXT DEFAULT 'paid'",
     "ALTER TABLE bills ADD COLUMN sessions INTEGER DEFAULT 0",
-    "ALTER TABLE bills ADD COLUMN promo_name TEXT DEFAULT ''"
+    "ALTER TABLE bills ADD COLUMN promo_name TEXT DEFAULT ''",
+    "ALTER TABLE appointments ADD COLUMN workout_log TEXT DEFAULT ''"
   ];
   for (const sql of migrations) {
     try { await env.DB.prepare(sql).run(); } catch (_) {}
@@ -73,7 +74,18 @@ export async function onRequestPost({ env }) {
     env.DB.prepare("INSERT OR REPLACE INTO appointments (id, client_id, date, time, status) VALUES ('demo_a2', 'demo_c2', ?, '17:30', 'requested')").bind(today),
     env.DB.prepare("INSERT OR REPLACE INTO appointments (id, client_id, date, time, status) VALUES ('demo_a3', 'demo_c3', ?, '19:00', 'confirmed')").bind(today),
     env.DB.prepare("INSERT OR REPLACE INTO appointments (id, client_id, date, time, status) VALUES ('demo_a4', 'demo_c4', ?, '10:00', 'confirmed')").bind(tomorrow),
-    env.DB.prepare("INSERT OR REPLACE INTO appointments (id, client_id, date, time, status, checked_in_at) VALUES ('demo_a5', 'demo_c1', ?, '10:00', 'done', ?)").bind(yesterday, yesterday + ' 11:00'),
+    env.DB.prepare("INSERT OR REPLACE INTO appointments (id, client_id, date, time, status, checked_in_at, workout_log) VALUES ('demo_a5', 'demo_c1', ?, '10:00', 'done', ?, ?)").bind(
+      yesterday, yesterday + ' 11:00',
+      'Barbell Squat (4 เซต · 10 ครั้ง/เซต · นน. 30/35/40/40 kg)\nRomanian Deadlift (3 เซต · 12 ครั้ง/เซต · นน. 30 kg)\nWalking Lunges (3 เซต · 12 ครั้ง/เซต · นน. 10 kg)\nโน้ต: โฟกัสลงลึกขึ้น ฟอร์มหลังตรงดีมาก'
+    ),
+    env.DB.prepare("INSERT OR REPLACE INTO appointments (id, client_id, date, time, status, checked_in_at, workout_log) VALUES ('demo_a7', 'demo_c1', ?, '10:00', 'done', ?, ?)").bind(
+      fmtDate(-4), fmtDate(-4) + ' 11:00',
+      'Dumbbell Bench Press (3 เซต · 12 ครั้ง/เซต · นน. 12/14/14 kg)\nLat Pulldown (4 เซต · 12 ครั้ง/เซต · นน. 25/30/30/30 kg)\nPlank (3 เซต · 60 วินาที)'
+    ),
+    env.DB.prepare("INSERT OR REPLACE INTO appointments (id, client_id, date, time, status, checked_in_at, workout_log) VALUES ('demo_a8', 'demo_c2', ?, '18:00', 'done', ?, ?)").bind(
+      fmtDate(-2), fmtDate(-2) + ' 19:00',
+      'Incline Barbell Press (4 เซต · 10 ครั้ง/เซต · นน. 40/45/50/50 kg)\nSeated Cable Row (4 เซต · 12 ครั้ง/เซต · นน. 45 kg)\nFace Pull (3 เซต · 15 ครั้ง/เซต · นน. 20 kg)\nโน้ต: เพิ่มน้ำหนักอกบนได้อีก 5kg สัปดาห์หน้า'
+    ),
     env.DB.prepare("INSERT OR REPLACE INTO appointments (id, client_id, date, time, status) VALUES ('demo_a6', 'demo_c3', ?, '14:00', 'cancelled')").bind(yesterday)
   ]);
 
