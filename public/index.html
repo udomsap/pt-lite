@@ -226,17 +226,28 @@
           <div id="clients-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
         </section>
 
-        <!-- ==================== VIEW 4: PACKAGES ONLY ==================== -->
-        <section id="view-packages" class="hidden space-y-5">
+        <!-- ==================== VIEW 4: PACKAGES & PROMOTIONS ==================== -->
+        <section id="view-packages" class="hidden space-y-6">
           <div class="space-y-3">
             <div class="flex items-center justify-between">
               <div>
-                <h2 class="text-base font-black text-slate-900 dark:text-white">📦 แพ็คเกจเทรน</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">กำหนดราคาและจำนวนครั้งของคอร์ส (ส่วนบิลและประวัติชำระเงินอยู่ในหน้า "ลูกค้า & เช็กคอร์ส")</p>
+                <h2 class="text-base font-black text-slate-900 dark:text-white">📦 แพ็คเกจเทรนมาตรฐาน</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">กำหนดราคามาตรฐาน (สามารถปรับราคา/จำนวนครั้งเฉพาะรายบุคคลได้ตอนกดขายคอร์ส)</p>
               </div>
               <button onclick="openModal('pkg-modal')" class="h-10 px-4 rounded-xl bg-blue-600 text-white text-xs sm:text-sm font-bold cursor-pointer">+ เพิ่มแพ็คเกจ</button>
             </div>
             <div id="pkg-list" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5"></div>
+          </div>
+
+          <div class="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-base font-black text-slate-900 dark:text-white">🎁 โปรโมชั่น & ส่วนลด</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">สร้างส่วนลดเป็นบาท, เปอร์เซ็นต์ (%) หรือแถมจำนวนครั้งฟรี เพื่อเลือกใช้ตอนออกบิล</p>
+              </div>
+              <button onclick="openModal('promo-modal')" class="h-10 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold cursor-pointer">+ เพิ่มโปรโมชั่น</button>
+            </div>
+            <div id="promo-list" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5"></div>
           </div>
         </section>
 
@@ -278,17 +289,57 @@
   </div>
 
   <div id="sell-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
+    <div class="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
       <div class="flex justify-between items-center"><h3 class="text-sm font-black">ขายแพ็คเกจ & ออกบิล</h3><button onclick="closeModal('sell-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
       <div><label class="text-slate-500 font-semibold block mb-1">ลูกค้า</label><select id="sell-client" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select></div>
       <div><label class="text-slate-500 font-semibold block mb-1">แพ็คเกจ</label><select id="sell-pkg" onchange="onSellPkgChange()" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select></div>
+      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+        <div class="text-[11px] font-bold text-slate-500">ปรับรายละเอียดเฉพาะลูกค้ารายนี้ได้ (ถ้าต้องการ)</div>
+        <input id="sell-custom-name" type="text" placeholder="ชื่อคอร์ส" class="w-full h-9 px-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-[11px] text-slate-400 block mb-0.5">จำนวนครั้ง</label><input id="sell-custom-sessions" type="number" oninput="recalcSellSummary()" class="w-full h-9 px-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold" /></div>
+          <div><label class="text-[11px] text-slate-400 block mb-0.5">ราคาตั้งต้น (บาท)</label><input id="sell-custom-price" type="number" oninput="recalcSellSummary()" class="w-full h-9 px-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold" /></div>
+        </div>
+      </div>
+      <div><label class="text-slate-500 font-semibold block mb-1">🎁 ใช้โปรโมชั่น (ไม่บังคับ)</label><select id="sell-promo" onchange="recalcSellSummary()" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select></div>
+      <div id="sell-summary" class="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 flex justify-between items-center font-bold text-blue-700 dark:text-blue-300">
+        <span>ยอดสุทธิ: ฿0</span><span>รวม 0 ครั้ง</span>
+      </div>
       <div>
-        <label class="text-slate-500 font-semibold block mb-1">ยอดชำระงวดแรก (บาท) <span class="font-normal text-slate-400">— ใส่น้อยกว่าราคาเต็มได้หากแบ่งจ่าย</span></label>
+        <label class="text-slate-500 font-semibold block mb-1">ยอดชำระงวดแรก (บาท) <span class="font-normal text-slate-400">— ใส่น้อยกว่าราคาสุทธิได้หากแบ่งจ่าย</span></label>
         <input id="sell-paid" type="number" placeholder="เช่น 1800" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold" />
       </div>
       <div class="flex gap-2 justify-end pt-2">
         <button onclick="closeModal('sell-modal')" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer">ยกเลิก</button>
         <button onclick="confirmSell()" class="px-5 py-2 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">บันทึก & ออกบิล</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="promo-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
+      <div class="flex justify-between items-center"><h3 class="text-sm font-black">🎁 เพิ่มโปรโมชั่นใหม่</h3><button onclick="closeModal('promo-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
+      <input id="pr-name" type="text" placeholder="ชื่อโปรโมชั่น เช่น โปรปีใหม่ ลด 500" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-slate-500 font-semibold block mb-1">ประเภทส่วนลด</label>
+          <select id="pr-type" class="w-full h-10 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <option value="amount">ลดเป็นบาท (฿)</option>
+            <option value="percent">ลดเป็นเปอร์เซ็นต์ (%)</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-slate-500 font-semibold block mb-1">มูลค่าส่วนลด</label>
+          <input id="pr-value" type="number" value="0" placeholder="เช่น 500 หรือ 10" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        </div>
+      </div>
+      <div>
+        <label class="text-slate-500 font-semibold block mb-1">แถมฟรีจำนวนครั้ง (ถ้ามี)</label>
+        <input id="pr-bonus" type="number" value="0" placeholder="เช่น 2" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+      </div>
+      <div class="flex gap-2 justify-end pt-1">
+        <button onclick="closeModal('promo-modal')" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer">ยกเลิก</button>
+        <button onclick="confirmAddPromo()" class="px-5 py-2 rounded-xl bg-amber-500 text-white font-bold cursor-pointer">บันทึกโปรโมชั่น</button>
       </div>
     </div>
   </div>
@@ -309,10 +360,36 @@
   </div>
 
   <div id="add-client-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
+    <div class="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs shadow-2xl">
       <div class="flex justify-between items-center"><h3 class="text-sm font-black">เพิ่มลูกค้าใหม่</h3><button onclick="closeModal('add-client-modal')" class="text-slate-400 cursor-pointer">ปิด ✕</button></div>
-      <input id="nc-name" type="text" placeholder="ชื่อลูกค้า เช่น มายด์" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
-      <input id="nc-phone" type="text" placeholder="เบอร์โทร (ไม่บังคับ)" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+      <div>
+        <label class="text-slate-500 font-semibold block mb-1">ชื่อลูกค้า *</label>
+        <input id="nc-name" type="text" placeholder="เช่น มายด์" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-slate-500 font-semibold block mb-1">เบอร์โทร</label>
+          <input id="nc-phone" type="tel" placeholder="089-xxx-xxxx" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        </div>
+        <div>
+          <label class="text-slate-500 font-semibold block mb-1">ID Line</label>
+          <input id="nc-line-id" type="text" placeholder="@lineid" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-slate-500 font-semibold block mb-1">วัน/เดือน/ปีเกิด</label>
+          <input id="nc-dob" type="date" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        </div>
+        <div>
+          <label class="text-slate-500 font-semibold block mb-1">อาชีพ</label>
+          <input id="nc-occupation" type="text" placeholder="เช่น พนักงานบริษัท" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        </div>
+      </div>
+      <div>
+        <label class="text-slate-500 font-semibold block mb-1">ผู้ติดต่อกรณีฉุกเฉิน (ชื่อ + เบอร์โทร)</label>
+        <input id="nc-emergency" type="text" placeholder="เช่น คุณแม่ 081-xxx-xxxx" class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+      </div>
       <div class="flex gap-2 justify-end pt-1">
         <button onclick="closeModal('add-client-modal')" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-semibold cursor-pointer">ยกเลิก</button>
         <button onclick="confirmAddClient()" class="px-5 py-2 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">เพิ่มลูกค้า</button>
@@ -383,7 +460,7 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
     const _now = new Date();
-    let state = { packages: [], clients: [], bills: [], appointments: [], availability: [], payments: [] };
+    let state = { packages: [], clients: [], bills: [], appointments: [], availability: [], payments: [], promotions: [] };
     let calYear = _now.getFullYear(), calMonth = _now.getMonth();
     let selectedDate = todayISO();
     let clientFilter = 'all';
@@ -615,10 +692,21 @@
         el.innerHTML = cOpts;
         if (prev && state.clients.some(c => c.id === prev)) el.value = prev;
       });
-      const pkgPlaceholder = state.packages.length === 0
-        ? '<option value="">-- ยังไม่มีแพ็คเกจ กรุณาเพิ่มแพ็คเกจก่อน --</option>'
-        : '<option value="">-- เลือกแพ็คเกจ --</option>';
-      document.getElementById('sell-pkg').innerHTML = pkgPlaceholder + state.packages.map(p => `<option value="${p.id}">${p.name} — ${fmtTHB(p.price)}</option>`).join('');
+      document.getElementById('sell-pkg').innerHTML =
+        '<option value="custom">✏️ กำหนดคอร์สเอง (Custom ราคา/ครั้ง)</option>' +
+        state.packages.map(p => `<option value="${p.id}">${p.name} — ${fmtTHB(p.price)}</option>`).join('');
+      const activePromos = (state.promotions || []).filter(p => p.active === 1);
+      const spEl = document.getElementById('sell-promo');
+      if (spEl) {
+        spEl.innerHTML = '<option value="">-- ไม่ใช้โปรโมชั่น --</option>' +
+          activePromos.map(p => {
+            const desc = [
+              p.discount_value > 0 ? (p.discount_type === 'percent' ? `ลด ${p.discount_value}%` : `ลด ${fmtTHB(p.discount_value)}`) : '',
+              p.bonus_sessions > 0 ? `แถม ${p.bonus_sessions} ครั้ง` : ''
+            ].filter(Boolean).join(' + ');
+            return `<option value="${p.id}">${p.name}${desc ? ' (' + desc + ')' : ''}</option>`;
+          }).join('');
+      }
 
       const confirmed = state.appointments.filter(a => a.status === 'confirmed');
       const requested = state.appointments.filter(a => a.status === 'requested');
@@ -699,7 +787,9 @@
                         ? `<span class="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold">LINE ผูกแล้ว ✓</span>`
                         : `<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs font-semibold">ยังไม่ผูก LINE</span>`}
                     </div>
-                    <div class="text-xs text-slate-500 mt-0.5">${c.phone ? `📞 ${c.phone} · ` : ''}${c.pkg_name} · หมดอายุ ${fmtThaiDate(c.expiry, true)}</div>
+                    <div class="text-xs text-slate-500 mt-0.5">${c.phone ? `📞 ${c.phone}` : ''}${c.line_id ? ` · LINE: ${c.line_id}` : ''}</div>
+                    <div class="text-xs text-slate-500">${c.pkg_name} · หมดอายุ ${fmtThaiDate(c.expiry, true)}</div>
+                    ${(c.dob || c.occupation || c.emergency_contact) ? `<div class="text-[11px] text-slate-400 mt-0.5">${[c.dob ? `เกิด ${fmtThaiDate(c.dob, true)}` : '', c.occupation ? `อาชีพ: ${c.occupation}` : '', c.emergency_contact ? `ฉุกเฉิน: ${c.emergency_contact}` : ''].filter(Boolean).join(' · ')}</div>` : ''}
                   </div>
                   <span class="px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 ${rem <= 2 ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300' : 'bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300'}">เหลือ ${rem}/${c.total_sessions}</span>
                 </div>
@@ -725,6 +815,31 @@
           <div class="text-lg font-black text-blue-600 dark:text-blue-400 pt-1">${fmtTHB(p.price)}</div>
         </div>
       `).join('');
+
+      const promoListEl = document.getElementById('promo-list');
+      if (promoListEl) {
+        const promos = state.promotions || [];
+        promoListEl.innerHTML = promos.length === 0
+          ? `<div class="sm:col-span-3 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">ยังไม่มีโปรโมชั่น กด "+ เพิ่มโปรโมชั่น" เพื่อสร้างส่วนลดหรือของแถม</div>`
+          : promos.map(p => {
+              const desc = [
+                p.discount_value > 0 ? (p.discount_type === 'percent' ? `ลด ${p.discount_value}%` : `ลด ${fmtTHB(p.discount_value)}`) : '',
+                p.bonus_sessions > 0 ? `แถมฟรี ${p.bonus_sessions} ครั้ง` : ''
+              ].filter(Boolean).join(' + ') || 'โปรโมชั่นพิเศษ';
+              return `
+                <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border ${p.active ? 'border-amber-300 dark:border-amber-700/60' : 'border-slate-200 dark:border-slate-800 opacity-60'} shadow-sm space-y-2">
+                  <div class="flex justify-between items-start gap-2">
+                    <div class="font-bold text-sm">🎁 ${p.name}</div>
+                    <button onclick="deletePromo('${p.id}')" class="text-slate-400 hover:text-rose-500 cursor-pointer">✕</button>
+                  </div>
+                  <div class="text-sm font-black text-amber-600 dark:text-amber-400">${desc}</div>
+                  <button onclick="togglePromo('${p.id}', ${p.active ? 0 : 1})" class="text-xs px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${p.active ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">
+                    ${p.active ? '● เปิดใช้งานอยู่' : 'ปิดใช้งาน'}
+                  </button>
+                </div>
+              `;
+            }).join('');
+      }
 
       if (activeClientBillsId) renderClientBillsModal(activeClientBillsId);
     }
@@ -779,21 +894,77 @@
     function onSellPkgChange() {
       const pid = document.getElementById('sell-pkg').value;
       const p = state.packages.find(x => x.id === pid);
-      if (p) document.getElementById('sell-paid').value = p.price;
+      if (p) {
+        document.getElementById('sell-custom-name').value = p.name;
+        document.getElementById('sell-custom-sessions').value = p.sessions;
+        document.getElementById('sell-custom-price').value = p.price;
+      } else {
+        document.getElementById('sell-custom-name').value = '';
+        document.getElementById('sell-custom-sessions').value = 10;
+        document.getElementById('sell-custom-price').value = 0;
+      }
+      recalcSellSummary();
+    }
+    function recalcSellSummary() {
+      const baseSessions = Number(document.getElementById('sell-custom-sessions').value || 0);
+      const basePrice = Number(document.getElementById('sell-custom-price').value || 0);
+      const promoId = document.getElementById('sell-promo')?.value || '';
+      const promo = (state.promotions || []).find(x => x.id === promoId);
+      let finalPrice = basePrice, finalSessions = baseSessions;
+      if (promo) {
+        if (promo.discount_type === 'amount') finalPrice = Math.max(0, basePrice - Number(promo.discount_value || 0));
+        if (promo.discount_type === 'percent') finalPrice = Math.max(0, Math.round(basePrice * (1 - Number(promo.discount_value || 0) / 100)));
+        finalSessions += Number(promo.bonus_sessions || 0);
+      }
+      const sumEl = document.getElementById('sell-summary');
+      if (sumEl) sumEl.innerHTML = `<span>ยอดสุทธิ: ${fmtTHB(finalPrice)}</span><span>รวม ${finalSessions} ครั้ง</span>`;
+      document.getElementById('sell-paid').value = finalPrice;
     }
     function openSellModal(cid) {
       if (cid) document.getElementById('sell-client').value = cid;
+      if (state.packages.length > 0 && document.getElementById('sell-pkg').value === 'custom') {
+        document.getElementById('sell-pkg').value = state.packages[0].id;
+      }
       onSellPkgChange();
       openModal('sell-modal');
     }
     async function confirmSell() {
       const client_id = document.getElementById('sell-client').value;
       const package_id = document.getElementById('sell-pkg').value;
+      const custom_name = document.getElementById('sell-custom-name').value.trim();
+      const custom_sessions = document.getElementById('sell-custom-sessions').value;
+      const custom_price = document.getElementById('sell-custom-price').value;
+      const promo_id = document.getElementById('sell-promo')?.value || '';
       const paid_amount = document.getElementById('sell-paid').value;
       if (!client_id) { showToast('กรุณาเลือกลูกค้าก่อนออกบิล'); return; }
-      if (!package_id) { showToast('กรุณาเลือกแพ็คเกจก่อนออกบิล'); return; }
-      await fetch('/api/bills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id, package_id, paid_amount }) });
+      const res = await fetch('/api/bills', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id, package_id, custom_name, custom_sessions, custom_price, promo_id, paid_amount })
+      });
+      if (!res.ok) { const d = await res.json(); showToast(d.error || 'ออกบิลไม่สำเร็จ'); return; }
       closeModal('sell-modal'); await loadState(); showToast('ออกบิลและเพิ่มจำนวนครั้งเรียบร้อย');
+    }
+
+    async function confirmAddPromo() {
+      const name = document.getElementById('pr-name').value.trim();
+      const discount_type = document.getElementById('pr-type').value;
+      const discount_value = document.getElementById('pr-value').value;
+      const bonus_sessions = document.getElementById('pr-bonus').value;
+      if (!name) { showToast('กรุณากรอกชื่อโปรโมชั่น'); return; }
+      await fetch('/api/promotions', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, discount_type, discount_value, bonus_sessions })
+      });
+      document.getElementById('pr-name').value = '';
+      closeModal('promo-modal'); await loadState(); showToast('เพิ่มโปรโมชั่นใหม่แล้ว');
+    }
+    async function togglePromo(id, active) {
+      await fetch(`/api/promotions/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active }) });
+      await loadState();
+    }
+    async function deletePromo(id) {
+      await fetch(`/api/promotions/${id}`, { method: 'DELETE' });
+      await loadState(); showToast('ลบโปรโมชั่นแล้ว');
     }
 
     let activeClientBillsId = null;
@@ -879,10 +1050,19 @@
     }
 
     async function confirmAddClient() {
-      const name = document.getElementById('nc-name').value.trim(), phone = document.getElementById('nc-phone').value.trim();
-      if (!name) return;
-      await fetch('/api/clients', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, phone }) });
-      document.getElementById('nc-name').value = ''; closeModal('add-client-modal'); await loadState(); showToast(`เพิ่มลูกค้าคุณ${name} แล้ว`);
+      const name = document.getElementById('nc-name').value.trim();
+      const phone = document.getElementById('nc-phone').value.trim();
+      const line_id = document.getElementById('nc-line-id').value.trim();
+      const dob = document.getElementById('nc-dob').value;
+      const occupation = document.getElementById('nc-occupation').value.trim();
+      const emergency_contact = document.getElementById('nc-emergency').value.trim();
+      if (!name) { showToast('กรุณากรอกชื่อลูกค้า'); return; }
+      await fetch('/api/clients', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, phone, line_id, dob, occupation, emergency_contact })
+      });
+      ['nc-name', 'nc-phone', 'nc-line-id', 'nc-dob', 'nc-occupation', 'nc-emergency'].forEach(id => document.getElementById(id).value = '');
+      closeModal('add-client-modal'); await loadState(); showToast(`เพิ่มลูกค้าคุณ${name} แล้ว`);
     }
 
     function openNewApptModal(ds) {
