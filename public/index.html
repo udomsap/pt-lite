@@ -3,10 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PT LITE — ระบบจัดการเทรนเนอร์ (พร้อมใช้งานจริง)</title>
+  <title>PUENFIT — ระบบจัดการเทรนเนอร์</title>
+  <link rel="icon" type="image/jpeg" href="/logo-icon.jpg" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    tailwind.config = { darkMode: 'class' };
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            blue: {
+              50: '#fff5f0', 100: '#ffe6d8', 200: '#ffcbb0', 300: '#ffa67a',
+              400: '#ff7f45', 500: '#F26522', 600: '#F26522', 700: '#D95316',
+              800: '#b54212', 900: '#8f3612', 950: '#4a1906'
+            }
+          }
+        }
+      }
+    };
   </script>
   <style>
     canvas { touch-action: none; }
@@ -25,9 +39,9 @@
     <!-- DESKTOP SIDEBAR -->
     <aside class="hidden lg:flex lg:flex-col lg:w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shrink-0">
       <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black text-sm shadow-md shadow-blue-600/25">PT</div>
+        <img src="/logo-icon.jpg" alt="PUENFIT" class="w-10 h-10 rounded-xl object-contain bg-white p-0.5 border border-slate-200 dark:border-slate-700 shadow-sm shrink-0" />
         <div>
-          <div class="text-sm font-black tracking-wide text-slate-900 dark:text-white">PT LITE</div>
+          <div class="text-base font-black tracking-wide text-[#162544] dark:text-white">PUEN<span class="text-[#F26522]">FIT</span></div>
           <div class="text-xs text-slate-500 dark:text-slate-400">Trainer Workspace</div>
         </div>
       </div>
@@ -74,7 +88,7 @@
     <div class="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
       <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="lg:hidden w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-black text-xs shrink-0">PT</div>
+          <img src="/logo-icon.jpg" alt="PUENFIT" class="lg:hidden w-8 h-8 rounded-lg object-contain bg-white p-0.5 border border-slate-200 dark:border-slate-700 shrink-0" />
           <h1 id="page-title" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">ตารางนัด (ปฏิทิน)</h1>
         </div>
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">

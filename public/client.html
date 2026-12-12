@@ -3,9 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PT LITE — หน้าลูกค้า (เช็กคอร์ส & ขอนัด)</title>
+  <title>PUENFIT — หน้าสมาชิก (เช็กคอร์ส & จองคิว)</title>
+  <link rel="icon" type="image/jpeg" href="/logo-icon.jpg" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script>tailwind.config = { darkMode: 'class' };</script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            blue: {
+              50: '#fff5f0', 100: '#ffe6d8', 200: '#ffcbb0', 300: '#ffa67a',
+              400: '#ff7f45', 500: '#F26522', 600: '#F26522', 700: '#D95316',
+              800: '#b54212', 900: '#8f3612', 950: '#4a1906'
+            }
+          }
+        }
+      }
+    };
+  </script>
   <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased transition-colors duration-200 m-0 p-0">
@@ -14,9 +30,9 @@
     <!-- Top Bar (No client switcher, No trainer link!) -->
     <header class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black text-sm shrink-0">PT</div>
+        <img src="/logo-icon.jpg" alt="PUENFIT" class="w-10 h-10 rounded-xl object-contain bg-white p-0.5 border border-slate-200 dark:border-slate-700 shrink-0" />
         <div class="min-w-0">
-          <div id="header-name" class="text-base font-black truncate">PT LITE</div>
+          <div id="header-name" class="text-base font-black tracking-wide text-[#162544] dark:text-white truncate">PUEN<span class="text-[#F26522]">FIT</span></div>
           <div class="text-xs text-slate-500 dark:text-slate-400 truncate">พอร์ทัลส่วนตัวสำหรับสมาชิก</div>
         </div>
       </div>
@@ -58,15 +74,15 @@
 
     <!-- STATE 4: AUTHENTICATED OWN-DATA PORTAL -->
     <main id="view-portal" class="hidden p-5 space-y-5 flex-1">
-      <!-- Balance Card -->
-      <div class="p-5 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 text-white text-center space-y-2 shadow-lg shadow-blue-600/20">
-        <div class="text-xs text-blue-100 font-medium">จำนวนครั้งคงเหลือของคุณ</div>
-        <div id="c-rem" class="text-4xl font-black">-</div>
-        <div id="c-pkg" class="text-xs text-blue-100">-</div>
-        <div class="w-full h-2.5 rounded-full bg-white/20 overflow-hidden mt-2">
-          <div id="c-bar" class="h-full bg-white transition-all" style="width:0%"></div>
+      <!-- Balance Card (PUENFIT Navy + Orange CI) -->
+      <div class="p-5 rounded-2xl bg-gradient-to-br from-[#162544] to-[#1e325c] text-white text-center space-y-2 shadow-lg shadow-[#162544]/25 border border-[#F26522]/30">
+        <div class="text-xs text-slate-300 font-medium">จำนวนครั้งคงเหลือของคุณ</div>
+        <div id="c-rem" class="text-4xl font-black text-white">-</div>
+        <div id="c-pkg" class="text-xs text-slate-300">-</div>
+        <div class="w-full h-2.5 rounded-full bg-white/15 overflow-hidden mt-2">
+          <div id="c-bar" class="h-full bg-[#F26522] transition-all" style="width:0%"></div>
         </div>
-        <div id="c-alert" class="hidden pt-2 text-xs font-bold text-amber-200">
+        <div id="c-alert" class="hidden pt-2 text-xs font-bold text-[#ff9f6e]">
           ⚠ คอร์สใกล้หมดแล้ว แจ้งโค้ชเพื่อต่อแพ็คเกจได้เลยครับ
         </div>
       </div>
