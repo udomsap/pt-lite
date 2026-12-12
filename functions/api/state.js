@@ -13,7 +13,11 @@ export async function onRequestGet({ env }) {
       FROM appointments ORDER BY date ASC, time ASC
     `).all(),
     env.DB.prepare('SELECT * FROM availability_slots ORDER BY date ASC, start_time ASC').all(),
-    env.DB.prepare('SELECT id, bill_id, client_id, amount, paid_at, note, status FROM bill_payments ORDER BY rowid DESC').all(),
+    env.DB.prepare(`
+      SELECT id, bill_id, client_id, amount, paid_at, note, status,
+             CASE WHEN slip_data IS NOT NULL AND slip_data != '' THEN 1 ELSE 0 END AS has_slip
+      FROM bill_payments ORDER BY rowid DESC
+    `).all(),
     env.DB.prepare('SELECT * FROM promotions ORDER BY rowid DESC').all()
   ]);
 

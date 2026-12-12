@@ -1304,7 +1304,10 @@
               <div class="font-bold">โอน ${fmtTHB(p.amount)} (${fmtThaiDate(p.paid_at, true)})</div>
               <div class="text-slate-500">${p.note || ''} ${p.bill_id ? '· บิล ' + p.bill_id : ''}</div>
             </div>
-            <button onclick="verifyPayment('${p.id}')" class="h-8 px-3 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer shrink-0">✓ ยืนยันรับเงิน</button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${p.has_slip ? `<button onclick="viewSlip('${p.id}')" class="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 font-bold cursor-pointer">🖼️ ดูสลิป</button>` : ''}
+              <button onclick="verifyPayment('${p.id}')" class="h-8 px-3 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">✓ ยืนยันรับเงิน</button>
+            </div>
           </div>
         `).join('');
       } else {
@@ -1330,7 +1333,7 @@
                   </span>
                 </div>
                 <div class="text-xs text-slate-500">ชำระแล้ว <strong class="text-blue-600 dark:text-blue-400">${fmtTHB(paid)}</strong> / ${fmtTHB(b.amount)}</div>
-                ${pays.length > 0 ? `<div class="space-y-1 pt-1 border-t border-slate-200 dark:border-slate-700">${pays.map((p, i) => `<div class="flex justify-between text-slate-500"><span>งวดที่ ${i + 1} (${fmtThaiDate(p.paid_at, true)})</span><strong>${fmtTHB(p.amount)}</strong></div>`).join('')}</div>` : ''}
+                ${pays.length > 0 ? `<div class="space-y-1 pt-1 border-t border-slate-200 dark:border-slate-700">${pays.map((p, i) => `<div class="flex justify-between items-center text-slate-500"><span>งวดที่ ${i + 1} (${fmtThaiDate(p.paid_at, true)}) ${p.has_slip ? `<button onclick="viewSlip('${p.id}')" class="ml-1 text-blue-600 hover:underline font-semibold cursor-pointer">🖼️ สลิป</button>` : ''}</span><strong>${fmtTHB(p.amount)}</strong></div>`).join('')}</div>` : ''}
                 <div class="flex gap-2 pt-1">
                   ${remain > 0 ? `<button onclick="addInstallmentPayment('${b.id}', ${remain})" class="h-9 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer">+ รับชำระเพิ่ม</button>` : ''}
                   <button onclick="openBill('${b.id}')" class="h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer">ดูใบเสร็จ / PDF</button>
@@ -1355,6 +1358,21 @@
       await apiFetch(`/api/payments/${payId}/verify`, { method: 'POST' });
       await loadState();
       showToast('ยืนยันรับเงินและอัปเดตยอดบิลแล้ว');
+    }
+
+    async function viewSlip(payId) {
+      document.getElementById('sig-view-meta').textContent = 'หลักฐานสลิปโอนเงิน';
+      const imgEl = document.getElementById('sig-view-img');
+      imgEl.classList.add('hidden');
+      openModal('sig-view-modal');
+      const res = await apiFetch(`/api/payments/${payId}/slip`);
+      const data = res.ok ? await res.json() : {};
+      if (data.slip_data) {
+        imgEl.src = data.slip_data;
+        imgEl.classList.remove('hidden');
+      } else {
+        document.getElementById('sig-view-meta').textContent = 'ไม่มีรูปสลิปแนบในรายการนี้';
+      }
     }
 
     let editingPkgId = null;
