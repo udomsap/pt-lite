@@ -5,7 +5,7 @@ const normalizePhone = (p) => String(p || '').replace(/\D/g, '');
 
 export async function onRequestPost({ request, env }) {
   await ensureSchema(env.DB);
-  const profile = await verifyLineToken(request);
+  const profile = await verifyLineToken(request, env);
   if (!profile || !profile.userId) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
   const { phone } = await request.json();

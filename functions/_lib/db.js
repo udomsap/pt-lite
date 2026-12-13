@@ -13,9 +13,13 @@ export function thaiNowStr() {
 export async function ensureSchema(db) {
   if (schemaReady) return;
   try {
-    await db.prepare('SELECT reset_otp_attempts FROM trainers LIMIT 1').first();
-    schemaReady = true;
-    return;
+    const chk = await db.prepare(
+      "SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_promos_trainer') AS has_idx, (SELECT reset_otp_attempts FROM trainers LIMIT 1) AS otp_col"
+    ).first();
+    if (chk && chk.has_idx > 0) {
+      schemaReady = true;
+      return;
+    }
   } catch (_) {}
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS trainers (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, password TEXT NOT NULL, display_name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'trainer', active INTEGER NOT NULL DEFAULT 1, phone TEXT DEFAULT '', line_user_id TEXT DEFAULT '', reset_otp TEXT DEFAULT '', reset_otp_exp TEXT DEFAULT '', reset_requested_at TEXT DEFAULT '')`),
@@ -63,10 +67,24 @@ export async function ensureSchema(db) {
   for (const sql of migrations) {
     try { await db.prepare(sql).run(); } catch (_) {}
   }
-  // Seed default Admin + default Trainer if not present
+  // Seed default Admin + default Trainer + create high-speed B-Tree indexes for scale
   await db.batch([
     db.prepare("INSERT OR IGNORE INTO trainers (id, username, password, display_name, role, active) VALUES ('tr_admin', 'admin', 'admin1234', 'ผู้ดูแลระบบ (Admin)', 'admin', 1)"),
-    db.prepare("INSERT OR IGNORE INTO trainers (id, username, password, display_name, role, active) VALUES ('tr_default', 'coach1', '1234', 'โค้ชหลัก (Coach 1)', 'trainer', 1)")
+    db.prepare("INSERT OR IGNORE INTO trainers (id, username, password, display_name, role, active) VALUES ('tr_default', 'coach1', '1234', 'โค้ชหลัก (Coach 1)', 'trainer', 1)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_clients_trainer ON clients(trainer_id)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_clients_line ON clients(line_user_id)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_appts_trainer_date ON appointments(trainer_id, date, time)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_appts_client_date ON appointments(client_id, date, time)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_avail_trainer_date ON availability_slots(trainer_id, date, start_time)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_bills_trainer ON bills(trainer_id)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_bills_client ON bills(client_id)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_payments_trainer ON bill_payments(trainer_id)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_payments_bill ON bill_payments(bill_id)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_payments_client ON bill_payments(client_id)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_weights_trainer_date ON weight_logs(trainer_id, date DESC)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_weights_client_date ON weight_logs(client_id, date DESC)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_packages_trainer ON packages(trainer_id)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_promos_trainer ON promotions(trainer_id)")
   ]);
   schemaReady = true;
 }

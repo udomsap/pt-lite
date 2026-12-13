@@ -1,12 +1,55 @@
-export async function verifyLineToken(request) {
+const lineProfileCache = new Map();
+
+export async function createClientToken(env, profile) {
+  const exp = Date.now() + 12 * 3600000; // 12 hours
+  const payload = btoa(unescape(encodeURIComponent(JSON.stringify({
+    role: 'line_client',
+    userId: profile.userId,
+    displayName: profile.displayName || '',
+    pictureUrl: profile.pictureUrl || '',
+    exp
+  }))));
+  const sig = await hmacHex(getSigningSecret(env), payload);
+  return `${payload}.${sig}`;
+}
+
+async function verifyClientToken(request, env) {
+  if (!env) return null;
+  const token = request.headers.get('X-Client-Token') || '';
+  if (!token) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expected = await hmacHex(getSigningSecret(env), payload);
+  if (sig !== expected) return null;
+  try {
+    const data = JSON.parse(decodeURIComponent(escape(atob(payload))));
+    if (data.role !== 'line_client' || !data.userId || !data.exp || Date.now() > data.exp) return null;
+    return { userId: data.userId, displayName: data.displayName || '', pictureUrl: data.pictureUrl || '' };
+  } catch (_) {
+    return null;
+  }
+}
+
+export async function verifyLineToken(request, env) {
+  const fastSession = await verifyClientToken(request, env);
+  if (fastSession) return fastSession;
+
   const auth = request.headers.get('Authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   if (!token) return null;
+
+  const cached = lineProfileCache.get(token);
+  if (cached && cached.exp > Date.now()) return cached.profile;
+
   const res = await fetch('https://api.line.me/v2/profile', {
     headers: { Authorization: `Bearer ${token}` }
   });
   if (!res.ok) return null;
-  return await res.json();
+  const profile = await res.json();
+  if (lineProfileCache.size > 500) lineProfileCache.clear();
+  lineProfileCache.set(token, { profile, exp: Date.now() + 15 * 60000 });
+  return profile;
 }
 
 function getSigningSecret(env) {

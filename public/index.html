@@ -5,24 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PUENFIT — ระบบจัดการเทรนเนอร์</title>
   <link rel="icon" type="image/jpeg" href="/logo-icon.jpg" />
-  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            blue: {
-              50: '#fff5f0', 100: '#ffe6d8', 200: '#ffcbb0', 300: '#ffa67a',
-              400: '#ff7f45', 500: '#F26522', 600: '#F26522', 700: '#D95316',
-              800: '#b54212', 900: '#8f3612', 950: '#4a1906'
-            }
-          }
-        }
-      }
-    };
-  </script>
+  <link rel="stylesheet" href="/app.css?v=2" />
   <style>
     canvas { touch-action: none; }
     .dark input[type="date"], .dark input[type="time"] { color-scheme: dark; }
@@ -384,7 +367,7 @@
           <!-- Top Search, Filter Pills & Add Button -->
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div class="relative flex-1">
-              <input id="client-search" type="text" oninput="renderAll()" placeholder="ค้นหาชื่อ, เบอร์โทร, ID Line หรือสถานที่เทรน..." class="w-full h-10 pl-3.5 pr-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-600" />
+              <input id="client-search" type="text" oninput="onClientSearchInput()" placeholder="ค้นหาชื่อ, เบอร์โทร, ID Line หรือสถานที่เทรน..." class="w-full h-10 pl-3.5 pr-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-600" />
             </div>
             <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 text-xs">
               <div class="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
@@ -786,10 +769,60 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
     const _now = new Date();
-    let state = { packages: [], clients: [], bills: [], appointments: [], availability: [], payments: [], promotions: [] };
+    let state = { packages: [], clients: [], bills: [], appointments: [], availability: [], payments: [], promotions: [], weight_logs: [] };
     let calYear = _now.getFullYear(), calMonth = _now.getMonth();
     let selectedDate = todayISO();
     let clientFilter = 'all';
+    let activeTab = 'calendar';
+    const ALL_TABS = ['calendar', 'availability', 'checkin', 'clients', 'packages', 'finance'];
+    let dirtyTabs = new Set(ALL_TABS);
+    let clientRenderLimit = 50;
+    let _searchTimer = null;
+
+    // O(1) In-memory indexes for instant rendering with 10,000+ rows
+    let clientMap = new Map();
+    let apptsByDate = new Map();
+    let availByDate = new Map();
+    let openAvailDates = new Set();
+    let pendingSlipClientIds = new Set();
+    let unpaidClientIds = new Set();
+    let confirmedApptsCache = [];
+    let requestedApptsCache = [];
+
+    function rebuildStateIndexes() {
+      clientMap = new Map();
+      for (const c of (state.clients || [])) clientMap.set(c.id, c);
+
+      apptsByDate = new Map();
+      confirmedApptsCache = [];
+      requestedApptsCache = [];
+      for (const a of (state.appointments || [])) {
+        let arr = apptsByDate.get(a.date);
+        if (!arr) { arr = []; apptsByDate.set(a.date, arr); }
+        arr.push(a);
+        if (a.status === 'confirmed') confirmedApptsCache.push(a);
+        else if (a.status === 'requested') requestedApptsCache.push(a);
+      }
+
+      availByDate = new Map();
+      openAvailDates = new Set();
+      for (const s of (state.availability || [])) {
+        let arr = availByDate.get(s.date);
+        if (!arr) { arr = []; availByDate.set(s.date, arr); }
+        arr.push(s);
+        if (s.is_open === 1) openAvailDates.add(s.date);
+      }
+
+      pendingSlipClientIds = new Set();
+      for (const p of (state.payments || [])) {
+        if (p.status === 'pending' && p.client_id) pendingSlipClientIds.add(p.client_id);
+      }
+
+      unpaidClientIds = new Set();
+      for (const b of (state.bills || [])) {
+        if (b.client_id && Number(b.paid_amount ?? b.amount) < Number(b.amount)) unpaidClientIds.add(b.client_id);
+      }
+    }
 
     const thaiMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
     const thaiMonthsShort = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
@@ -800,7 +833,7 @@
       return `${d} ${mName} ${y + 543}`;
     }
     const fmtTHB = (n) => '฿' + Number(n).toLocaleString('th-TH');
-    const getClient = (id) => state.clients.find(c => c.id === id);
+    const getClient = (id) => clientMap.get(id);
     function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
     function showToast(msg) {
@@ -814,7 +847,8 @@
     const titles = { calendar: 'ตารางนัด (ปฏิทิน)', availability: 'ตั้งค่าคิวว่าง', checkin: 'เซ็นรับ & ตัดครั้ง', clients: 'ลูกค้า & เช็กคอร์ส', packages: 'แพ็คเกจเทรน', finance: 'การเงิน & สลิป' };
 
     function switchTab(tab) {
-      ['calendar', 'availability', 'checkin', 'clients', 'packages', 'finance'].forEach(t => {
+      activeTab = tab;
+      ALL_TABS.forEach(t => {
         document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
       });
       document.getElementById('page-title').textContent = titles[tab];
@@ -830,6 +864,7 @@
           ? 'mob-item py-2 flex flex-col items-center gap-0.5 text-blue-600 font-bold cursor-pointer'
           : 'mob-item py-2 flex flex-col items-center gap-0.5 text-slate-500 cursor-pointer';
       });
+      if (dirtyTabs.has(tab)) renderTab(tab);
     }
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -839,7 +874,10 @@
       const res = await fetch(url, Object.assign({}, opts, { headers }));
       if (res.status === 401) {
         localStorage.removeItem('puenfit_trainer_token');
+        localStorage.removeItem('puenfit_user');
         trainerToken = '';
+        currentUser = null;
+        document.getElementById('admin-panel-overlay').classList.add('hidden');
         document.getElementById('trainer-login-overlay').classList.remove('hidden');
       }
       return res;
@@ -856,6 +894,7 @@
       trainerToken = data.token;
       currentUser = data.user;
       localStorage.setItem('puenfit_trainer_token', trainerToken);
+      localStorage.setItem('puenfit_user', JSON.stringify(currentUser));
       document.getElementById('trainer-pin-input').value = '';
       document.getElementById('trainer-login-overlay').classList.add('hidden');
       routeByRole(currentUser);
@@ -868,11 +907,22 @@
         document.getElementById('admin-panel-overlay').classList.add('hidden');
         const nameEl = document.getElementById('trainer-display-name');
         if (nameEl && user) nameEl.textContent = user.display_name || user.username;
+        // 0ms Instant Cache Render (Stale-While-Revalidate)
+        if (user && user.id) {
+          try {
+            const cached = localStorage.getItem('puenfit_state_' + user.id);
+            if (cached) {
+              state = JSON.parse(cached);
+              renderAll();
+            }
+          } catch (_) {}
+        }
         loadState();
       }
     }
     function trainerLogout() {
       localStorage.removeItem('puenfit_trainer_token');
+      localStorage.removeItem('puenfit_user');
       trainerToken = '';
       currentUser = null;
       document.getElementById('admin-panel-overlay').classList.add('hidden');
@@ -880,10 +930,21 @@
     }
     async function checkTrainerAuth() {
       if (!trainerToken) return;
+      // Fast 0ms startup without blocking on /api/auth waterfall
+      try {
+        const cachedUser = JSON.parse(localStorage.getItem('puenfit_user') || 'null');
+        if (cachedUser && cachedUser.id) {
+          currentUser = cachedUser;
+          document.getElementById('trainer-login-overlay').classList.add('hidden');
+          routeByRole(currentUser);
+          return;
+        }
+      } catch (_) {}
       const res = await fetch('/api/auth', { headers: { 'X-Trainer-Token': trainerToken } });
       const data = await res.json();
       if (data.authenticated && data.user) {
         currentUser = data.user;
+        localStorage.setItem('puenfit_user', JSON.stringify(currentUser));
         document.getElementById('trainer-login-overlay').classList.add('hidden');
         routeByRole(currentUser);
       }
@@ -1047,6 +1108,9 @@
       const res = await apiFetch('/api/state');
       if (!res.ok) return;
       state = await res.json();
+      if (currentUser && currentUser.id) {
+        try { localStorage.setItem('puenfit_state_' + currentUser.id, JSON.stringify(state)); } catch (_) {}
+      }
       renderAll();
     }
 
@@ -1063,7 +1127,16 @@
       selectedDate = todayISO();
       renderCalendar();
     }
-    function selectDay(ds) { selectedDate = ds; renderCalendar(); }
+    function selectDay(ds) {
+      selectedDate = ds;
+      if (activeTab === 'availability') {
+        dirtyTabs.add('calendar');
+        renderAvailability();
+      } else {
+        dirtyTabs.add('availability');
+        renderCalendar();
+      }
+    }
 
     function initCalSelects() {
       const mSel = document.getElementById('cal-month-select');
@@ -1092,12 +1165,13 @@
       const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
       let html = '';
       for (let i = 0; i < firstDay; i++) html += `<div></div>`;
+      const todayStr = todayISO();
       for (let d = 1; d <= daysInMonth; d++) {
         const ds = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const dayAppts = state.appointments.filter(a => a.date === ds);
-        const hasOpenSlot = (state.availability || []).some(s => s.date === ds && s.is_open === 1);
+        const dayAppts = apptsByDate.get(ds) || [];
+        const hasOpenSlot = openAvailDates.has(ds);
         const isSel = ds === selectedDate;
-        const isToday = ds === todayISO();
+        const isToday = ds === todayStr;
         const dots = dayAppts.slice(0, 3).map(a => {
           const color = isSel ? 'bg-white' : (a.status === 'confirmed' ? 'bg-blue-600' : a.status === 'requested' ? 'bg-amber-500' : 'bg-emerald-500');
           return `<span class="w-2 h-2 rounded-full ${color}"></span>`;
@@ -1113,7 +1187,7 @@
       document.getElementById('cal-grid').innerHTML = html;
 
       document.getElementById('cal-selected-date').textContent = fmtThaiDate(selectedDate);
-      const list = state.appointments.filter(a => a.date === selectedDate && a.status !== 'rejected' && a.status !== 'cancelled').sort((a, b) => a.time.localeCompare(b.time));
+      const list = (apptsByDate.get(selectedDate) || []).filter(a => a.status !== 'rejected' && a.status !== 'cancelled').sort((a, b) => a.time.localeCompare(b.time));
       document.getElementById('cal-day-list').innerHTML = list.length === 0
         ? `<div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-400 text-center">ไม่มีนัดหมายในวันนี้</div>`
         : list.map(a => {
@@ -1139,7 +1213,8 @@
             `;
           }).join('');
 
-      renderAvailability();
+      if (activeTab === 'availability') renderAvailability();
+      else dirtyTabs.add('availability');
     }
 
     function init24HTimeSelects() {
@@ -1170,7 +1245,7 @@
 
     function renderAvailability() {
       init24HTimeSelects();
-      const slots = (state.availability || []).filter(s => s.date === selectedDate).sort((a, b) => a.start_time.localeCompare(b.start_time));
+      const slots = [...(availByDate.get(selectedDate) || [])].sort((a, b) => a.start_time.localeCompare(b.start_time));
       const openCount = slots.filter(s => s.is_open === 1).length;
       document.getElementById('av-count-badge').textContent = `เปิด ${openCount} / ${slots.length} คิว`;
       const avPicker = document.getElementById('av-date-picker');
@@ -1179,7 +1254,7 @@
       if (avLbl) avLbl.textContent = fmtThaiDate(selectedDate);
       const bulkBar = document.getElementById('av-bulk-bar');
       if (bulkBar) bulkBar.classList.toggle('hidden', slots.length === 0);
-      const dayAppts = state.appointments.filter(a => a.date === selectedDate && (a.status === 'requested' || a.status === 'confirmed'));
+      const dayAppts = (apptsByDate.get(selectedDate) || []).filter(a => a.status === 'requested' || a.status === 'confirmed');
 
       document.getElementById('av-day-list').innerHTML = slots.length === 0
         ? `<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-400 text-center">ยังไม่ได้กำหนดคิวว่างในวันนี้ (เพิ่มเวลาด้านบนหรือกดปุ่มลัดได้เลย)</div>`
@@ -1260,7 +1335,7 @@
 
     async function toggleAvailSlot(id, nextOpen) {
       const target = (state.availability || []).find(s => s.id === id);
-      if (target) { target.is_open = nextOpen; renderAvailability(); }
+      if (target) { target.is_open = nextOpen; rebuildStateIndexes(); dirtyTabs.add('calendar'); renderAvailability(); }
       await apiFetch(`/api/availability/${id}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ is_open: nextOpen })
@@ -1270,6 +1345,8 @@
 
     async function deleteAvailSlot(id) {
       state.availability = (state.availability || []).filter(s => s.id !== id);
+      rebuildStateIndexes();
+      dirtyTabs.add('calendar');
       renderAvailability();
       await apiFetch(`/api/availability/${id}`, { method: 'DELETE' });
       showToast('ลบคิวออกจากตารางแล้ว');
@@ -1277,6 +1354,7 @@
 
     function setClientFilter(f) {
       clientFilter = f;
+      clientRenderLimit = 50;
       ['all', 'low', 'none'].forEach(k => {
         const el = document.getElementById('flt-' + k);
         if (!el) return;
@@ -1284,63 +1362,28 @@
           ? 'h-8 px-3 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-sm cursor-pointer transition'
           : 'h-8 px-3 rounded-lg text-slate-600 dark:text-slate-300 font-semibold cursor-pointer transition';
       });
-      renderAll();
+      renderClientsTab();
     }
 
-    function renderAll() {
-      const cPlaceholder = state.clients.length === 0
-        ? '<option value="">-- ยังไม่มีลูกค้า กรุณาเพิ่มลูกค้าก่อน --</option>'
-        : '<option value="">-- เลือกลูกค้า --</option>';
-      const cOpts = cPlaceholder + state.clients.map(c => `<option value="${c.id}">คุณ${c.name} (เหลือ ${c.total_sessions - c.used_sessions} ครั้ง)</option>`).join('');
-      ['sell-client', 'na-client'].forEach(id => {
-        const el = document.getElementById(id);
-        const prev = el.value;
-        el.innerHTML = cOpts;
-        if (prev && state.clients.some(c => c.id === prev)) el.value = prev;
-      });
-      document.getElementById('sell-pkg').innerHTML =
-        '<option value="custom">✏️ กำหนดคอร์สเอง (Custom ราคา/ครั้ง)</option>' +
-        state.packages.map(p => `<option value="${p.id}">${p.name} — ${fmtTHB(p.price)}</option>`).join('');
-      const activePromos = (state.promotions || []).filter(p => p.active === 1);
-      const prPkgEl = document.getElementById('pr-target-pkg');
-      if (prPkgEl) {
-        prPkgEl.innerHTML = '<option value="">ทุกคอร์สมาตรฐาน</option>' +
-          state.packages.map(p => `<option value="${p.id}">${p.name} (${fmtTHB(p.price)})</option>`).join('');
-      }
-      const spEl = document.getElementById('sell-promo');
-      if (spEl) {
-        spEl.innerHTML = '<option value="">-- ไม่ใช้โปรโมชั่น --</option>' +
-          activePromos.map(p => {
-            const desc = [
-              p.discount_value > 0 ? (p.discount_type === 'percent' ? `ลด ${p.discount_value}%` : `ลด ${fmtTHB(p.discount_value)}`) : '',
-              p.bonus_sessions > 0 ? `แถม ${p.bonus_sessions} ครั้ง` : ''
-            ].filter(Boolean).join(' + ');
-            return `<option value="${p.id}">${p.name}${desc ? ' (' + desc + ')' : ''}</option>`;
-          }).join('');
-      }
+    function onClientSearchInput() {
+      clientRenderLimit = 50;
+      clearTimeout(_searchTimer);
+      _searchTimer = setTimeout(() => renderClientsTab(), 70);
+    }
 
-      const confirmed = state.appointments.filter(a => a.status === 'confirmed');
-      const requested = state.appointments.filter(a => a.status === 'requested');
-      const done = state.appointments.filter(a => a.status === 'done');
-      const lowClients = state.clients.filter(c => c.total_sessions > 0 && (c.total_sessions - c.used_sessions) <= 2);
-      const noPkgClients = state.clients.filter(c => Number(c.total_sessions || 0) === 0);
-      const fltAllEl = document.getElementById('flt-all'); if (fltAllEl) fltAllEl.textContent = `ทั้งหมด (${state.clients.length})`;
-      const fltLowEl = document.getElementById('flt-low'); if (fltLowEl) fltLowEl.textContent = `ใกล้หมด (${lowClients.length})`;
-      const fltNoneEl = document.getElementById('flt-none'); if (fltNoneEl) fltNoneEl.textContent = `ยังไม่มีคอร์ส (${noPkgClients.length})`;
+    function loadMoreClients() {
+      clientRenderLimit += 50;
+      renderClientsTab();
+    }
 
-      const bReq = document.getElementById('badge-req-desk'); bReq.textContent = requested.length; bReq.classList.toggle('hidden', requested.length === 0);
-      const bChk = document.getElementById('badge-chk-desk'); bChk.textContent = confirmed.length; bChk.classList.toggle('hidden', confirmed.length === 0);
-      const bLow = document.getElementById('badge-low-desk'); bLow.textContent = lowClients.length; bLow.classList.toggle('hidden', lowClients.length === 0);
-      const pendingAllPays = (state.payments || []).filter(p => p.status === 'pending');
-      const bPay = document.getElementById('badge-pay-desk');
-      if (bPay) { bPay.textContent = pendingAllPays.length; bPay.classList.toggle('hidden', pendingAllPays.length === 0); }
-
+    function renderCalendarTab() {
+      const requested = requestedApptsCache;
       document.getElementById('requests-box').classList.toggle('hidden', requested.length === 0);
       document.getElementById('requests-list').innerHTML = requested.map(a => {
         const c = getClient(a.client_id);
         return `
           <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div><strong class="text-slate-900 dark:text-white">คุณ${c ? c.name : '-'}</strong> ขอนัดวันที่ <strong class="text-blue-600 dark:text-blue-400">${fmtThaiDate(a.date, true)} · ${a.time} น.</strong></div>
+            <div><strong class="text-slate-900 dark:text-white">คุณ${c ? esc(c.name) : '-'}</strong> ขอนัดวันที่ <strong class="text-blue-600 dark:text-blue-400">${fmtThaiDate(a.date, true)} · ${a.time} น.</strong></div>
             <div class="flex gap-1.5">
               <button onclick="updateApptStatus('${a.id}','confirmed')" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold cursor-pointer">ยืนยันนัด</button>
               <button onclick="updateApptStatus('${a.id}','rejected')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">ปฏิเสธ</button>
@@ -1348,9 +1391,11 @@
           </div>
         `;
       }).join('');
-
       renderCalendar();
+    }
 
+    function renderCheckinTab() {
+      const confirmed = confirmedApptsCache;
       document.getElementById('checkin-list').innerHTML = confirmed.length === 0
         ? `<div class="col-span-2 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">ยังไม่มีคิวที่รอเซ็นรับ</div>`
         : confirmed.map(a => {
@@ -1359,7 +1404,7 @@
             return `
               <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-3">
                 <div class="flex items-start justify-between gap-2">
-                  <div><div class="text-xs font-bold text-blue-600 dark:text-blue-400">${fmtThaiDate(a.date, true)} · ${a.time} น.</div><div class="text-base font-bold mt-0.5">คุณ${c ? c.name : '-'}</div><div class="text-xs text-slate-500">${c ? c.pkg_name : '-'}</div></div>
+                  <div><div class="text-xs font-bold text-blue-600 dark:text-blue-400">${fmtThaiDate(a.date, true)} · ${a.time} น.</div><div class="text-base font-bold mt-0.5">คุณ${c ? esc(c.name) : '-'}</div><div class="text-xs text-slate-500">${c ? esc(c.pkg_name) : '-'}</div></div>
                   <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${rem <= 2 ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300' : 'bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300'}">เหลือ ${rem} ครั้ง</span>
                 </div>
                 <div class="flex gap-2">
@@ -1370,10 +1415,15 @@
             `;
           }).join('');
 
-      const history = state.appointments.filter(a => a.status === 'done' || a.status === 'cancelled' || a.status === 'rejected');
-      document.getElementById('done-list').innerHTML = history.length === 0
+      const recentHistory = [];
+      const appts = state.appointments || [];
+      for (let i = appts.length - 1; i >= 0 && recentHistory.length < 15; i--) {
+        const st = appts[i].status;
+        if (st === 'done' || st === 'cancelled' || st === 'rejected') recentHistory.push(appts[i]);
+      }
+      document.getElementById('done-list').innerHTML = recentHistory.length === 0
         ? `<div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400">ยังไม่มีประวัติการเซ็นรับ / ยกเลิก</div>`
-        : history.slice(0, 12).map(a => {
+        : recentHistory.map(a => {
             const c = getClient(a.client_id);
             const stBadge = a.status === 'done'
               ? `<span class="text-emerald-600 dark:text-emerald-400 font-semibold">✓ เซ็นรับแล้ว</span>`
@@ -1383,34 +1433,40 @@
             return `
               <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-start justify-between gap-2 text-xs">
                 <div>
-                  <div><strong>คุณ${c ? c.name : '-'}</strong> · ${fmtThaiDate(a.date, true)} (${a.time} น.) ${stBadge}</div>
-                  ${a.workout_log ? `<div class="text-slate-500 dark:text-slate-400 mt-1 whitespace-pre-line">🏋️ ${a.workout_log}</div>` : ''}
+                  <div><strong>คุณ${c ? esc(c.name) : '-'}</strong> · ${fmtThaiDate(a.date, true)} (${a.time} น.) ${stBadge}</div>
+                  ${a.workout_log ? `<div class="text-slate-500 dark:text-slate-400 mt-1 whitespace-pre-line">🏋️ ${esc(a.workout_log)}</div>` : ''}
                 </div>
                 ${a.status === 'done' ? `<div class="flex items-center gap-2 shrink-0"><button onclick="copyDoneForLine('${a.id}')" class="text-emerald-600 dark:text-emerald-400 hover:underline font-semibold cursor-pointer">📋 ส่ง LINE</button><button onclick="viewSig('${a.id}')" class="text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer">ดูลายเซ็น</button></div>` : ''}
               </div>
             `;
           }).join('');
+    }
 
+    function renderClientsTab() {
       const q = (document.getElementById('client-search')?.value || '').trim().toLowerCase();
-      const filtered = state.clients.filter(c => {
-        const hay = `${c.name || ''} ${c.phone || ''} ${c.line_id || ''} ${c.training_location || ''}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+      const filtered = (state.clients || []).filter(c => {
+        if (q) {
+          const hay = `${c.name || ''} ${c.phone || ''} ${c.line_id || ''} ${c.training_location || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
         const tot = Number(c.total_sessions || 0);
         const rem = tot - Number(c.used_sessions || 0);
         if (clientFilter === 'low') return tot > 0 && rem <= 2;
         if (clientFilter === 'none') return tot === 0;
         return true;
       });
+      const visible = filtered.slice(0, clientRenderLimit);
+      const remainCount = filtered.length - visible.length;
       document.getElementById('clients-list').innerHTML = filtered.length === 0
         ? `<div class="p-8 text-xs text-slate-400 text-center">ไม่พบรายชื่อลูกค้าที่ค้นหา</div>`
-        : filtered.map(c => {
+        : visible.map(c => {
             const tot = Number(c.total_sessions || 0);
             const used = Number(c.used_sessions || 0);
             const rem = Math.max(0, tot - used);
             const remPct = tot > 0 ? Math.min(100, Math.round((rem / tot) * 100)) : 0;
             const isLow = tot > 0 && rem <= 2;
-            const hasPendingSlip = (state.payments || []).some(p => p.client_id === c.id && p.status === 'pending');
-            const hasUnpaid = state.bills.some(b => b.client_id === c.id && Number(b.paid_amount ?? b.amount) < Number(b.amount));
+            const hasPendingSlip = pendingSlipClientIds.has(c.id);
+            const hasUnpaid = unpaidClientIds.has(c.id);
             const initial = (c.name || '?').trim().charAt(0).toUpperCase();
             const subMeta = [
               c.phone ? `📞 ${esc(c.phone)}` : '',
@@ -1419,7 +1475,6 @@
 
             return `
               <div onclick="openClientDetailModal('${c.id}', 'info')" class="px-4 sm:px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer grid grid-cols-1 md:grid-cols-12 gap-2.5 md:gap-3 items-center">
-                <!-- Col 1: Avatar + Name + Contact -->
                 <div class="md:col-span-4 flex items-center gap-3 min-w-0">
                   <div class="w-9 h-9 rounded-full bg-[#162544] text-white font-black text-xs flex items-center justify-center shrink-0">${esc(initial)}</div>
                   <div class="min-w-0 flex-1">
@@ -1437,16 +1492,12 @@
                     <div class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${subMeta}</div>
                   </div>
                 </div>
-
-                <!-- Col 2: Current Course -->
                 <div class="md:col-span-3 min-w-0 flex md:block items-center justify-between text-xs">
                   ${tot === 0
                     ? `<span class="text-slate-400">ยังไม่มีแพ็คเกจ</span>`
                     : `<div class="font-semibold text-slate-800 dark:text-slate-200 truncate">${esc(c.pkg_name)}</div>
                        <div class="text-[11px] text-slate-400">หมดอายุ ${fmtThaiDate(c.expiry, true)}</div>`}
                 </div>
-
-                <!-- Col 3: Remaining Sessions Pill & Bar -->
                 <div class="md:col-span-2">
                   ${tot === 0
                     ? `<span class="inline-block px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-semibold">0 ครั้ง</span>`
@@ -1458,8 +1509,6 @@
                          <div class="h-full ${isLow ? 'bg-amber-500' : 'bg-blue-600'}" style="width:${remPct}%"></div>
                        </div>`}
                 </div>
-
-                <!-- Col 4: Aligned Quick Actions (Never wraps awkwardly!) -->
                 <div class="md:col-span-3 flex items-center justify-end gap-1.5 pt-1 md:pt-0" onclick="event.stopPropagation()">
                   <button onclick="openNewApptModal(selectedDate); document.getElementById('na-client').value='${c.id}'" class="h-8 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition cursor-pointer shrink-0">+ นัด</button>
                   <button onclick="openSellModal('${c.id}')" class="h-8 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer shrink-0">${tot > 0 ? 'ต่อคอร์ส' : 'ซื้อคอร์ส'}</button>
@@ -1467,9 +1516,13 @@
                 </div>
               </div>
             `;
-          }).join('');
+          }).join('') + (remainCount > 0
+            ? `<div class="p-3.5 text-center bg-slate-50/70 dark:bg-slate-800/40"><button onclick="loadMoreClients()" class="h-9 px-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-blue-600 cursor-pointer shadow-sm">แสดงเพิ่มเติมอีก ${Math.min(50, remainCount)} รายชื่อ (เหลืออีก ${remainCount} คน)</button></div>`
+            : '');
+    }
 
-      document.getElementById('pkg-list').innerHTML = state.packages.length === 0
+    function renderPackagesTab() {
+      document.getElementById('pkg-list').innerHTML = (state.packages || []).length === 0
         ? `<div class="sm:col-span-3 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-400 text-center">ยังไม่มีแพ็คเกจเทรน กด "+ เพิ่มแพ็คเกจ" เพื่อเริ่มต้น</div>`
         : state.packages.map(p => `
         <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
@@ -1504,7 +1557,7 @@
               return `
                 <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border ${p.active ? 'border-amber-300 dark:border-amber-700/60' : 'border-slate-200 dark:border-slate-800 opacity-60'} shadow-sm space-y-2">
                   <div class="flex justify-between items-start gap-2">
-                    <div class="font-bold text-sm">🎁 ${p.name}</div>
+                    <div class="font-bold text-sm">🎁 ${esc(p.name)}</div>
                     <button onclick="deletePromo('${p.id}')" class="text-slate-400 hover:text-rose-500 cursor-pointer">✕</button>
                   </div>
                   <div class="text-sm font-black text-amber-600 dark:text-amber-400">${desc}</div>
@@ -1517,8 +1570,78 @@
               `;
             }).join('');
       }
+    }
 
-      renderFinance();
+    function renderTab(tab) {
+      dirtyTabs.delete(tab);
+      if (tab === 'calendar') renderCalendarTab();
+      else if (tab === 'availability') renderAvailability();
+      else if (tab === 'checkin') renderCheckinTab();
+      else if (tab === 'clients') renderClientsTab();
+      else if (tab === 'packages') renderPackagesTab();
+      else if (tab === 'finance') renderFinance();
+    }
+
+    function renderAll() {
+      rebuildStateIndexes();
+
+      const clients = state.clients || [];
+      const packages = state.packages || [];
+      const cPlaceholder = clients.length === 0
+        ? '<option value="">-- ยังไม่มีลูกค้า กรุณาเพิ่มลูกค้าก่อน --</option>'
+        : '<option value="">-- เลือกลูกค้า --</option>';
+      const cOpts = cPlaceholder + clients.map(c => `<option value="${c.id}">คุณ${esc(c.name)} (เหลือ ${c.total_sessions - c.used_sessions} ครั้ง)</option>`).join('');
+      ['sell-client', 'na-client'].forEach(id => {
+        const el = document.getElementById(id);
+        const prev = el.value;
+        el.innerHTML = cOpts;
+        if (prev && clientMap.has(prev)) el.value = prev;
+      });
+      document.getElementById('sell-pkg').innerHTML =
+        '<option value="custom">✏️ กำหนดคอร์สเอง (Custom ราคา/ครั้ง)</option>' +
+        packages.map(p => `<option value="${p.id}">${esc(p.name)} — ${fmtTHB(p.price)}</option>`).join('');
+      const activePromos = (state.promotions || []).filter(p => p.active === 1);
+      const prPkgEl = document.getElementById('pr-target-pkg');
+      if (prPkgEl) {
+        prPkgEl.innerHTML = '<option value="">ทุกคอร์สมาตรฐาน</option>' +
+          packages.map(p => `<option value="${p.id}">${esc(p.name)} (${fmtTHB(p.price)})</option>`).join('');
+      }
+      const spEl = document.getElementById('sell-promo');
+      if (spEl) {
+        spEl.innerHTML = '<option value="">-- ไม่ใช้โปรโมชั่น --</option>' +
+          activePromos.map(p => {
+            const desc = [
+              p.discount_value > 0 ? (p.discount_type === 'percent' ? `ลด ${p.discount_value}%` : `ลด ${fmtTHB(p.discount_value)}`) : '',
+              p.bonus_sessions > 0 ? `แถม ${p.bonus_sessions} ครั้ง` : ''
+            ].filter(Boolean).join(' + ');
+            return `<option value="${p.id}">${esc(p.name)}${desc ? ' (' + desc + ')' : ''}</option>`;
+          }).join('');
+      }
+
+      let lowCount = 0, noPkgCount = 0;
+      for (const c of clients) {
+        const tot = Number(c.total_sessions || 0);
+        if (tot === 0) noPkgCount++;
+        else if (tot - Number(c.used_sessions || 0) <= 2) lowCount++;
+      }
+      const fltAllEl = document.getElementById('flt-all'); if (fltAllEl) fltAllEl.textContent = `ทั้งหมด (${clients.length})`;
+      const fltLowEl = document.getElementById('flt-low'); if (fltLowEl) fltLowEl.textContent = `ใกล้หมด (${lowCount})`;
+      const fltNoneEl = document.getElementById('flt-none'); if (fltNoneEl) fltNoneEl.textContent = `ยังไม่มีคอร์ส (${noPkgCount})`;
+
+      const reqLen = requestedApptsCache.length;
+      const chkLen = confirmedApptsCache.length;
+      const bReq = document.getElementById('badge-req-desk'); bReq.textContent = reqLen; bReq.classList.toggle('hidden', reqLen === 0);
+      const bChk = document.getElementById('badge-chk-desk'); bChk.textContent = chkLen; bChk.classList.toggle('hidden', chkLen === 0);
+      const bLow = document.getElementById('badge-low-desk'); bLow.textContent = lowCount; bLow.classList.toggle('hidden', lowCount === 0);
+      let pendingPayCount = 0;
+      for (const p of (state.payments || [])) if (p.status === 'pending') pendingPayCount++;
+      const bPay = document.getElementById('badge-pay-desk');
+      if (bPay) { bPay.textContent = pendingPayCount; bPay.classList.toggle('hidden', pendingPayCount === 0); }
+
+      // Mark all tabs dirty and render ONLY the active visible tab!
+      ALL_TABS.forEach(t => dirtyTabs.add(t));
+      renderTab(activeTab);
+
       if (activeClientDetailId) renderClientDetailModal(activeClientDetailId);
       if (activeClientBillsId) renderClientBillsModal(activeClientBillsId);
     }

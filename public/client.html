@@ -6,25 +6,8 @@
   <title>PUENFIT — หน้าสมาชิก (เช็กคอร์ส & จองคิว)</title>
   <link rel="icon" type="image/jpeg" href="/logo-icon.jpg" />
   <link rel="preconnect" href="https://static.line-scdn.net" crossorigin />
-  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            blue: {
-              50: '#fff5f0', 100: '#ffe6d8', 200: '#ffcbb0', 300: '#ffa67a',
-              400: '#ff7f45', 500: '#F26522', 600: '#F26522', 700: '#D95316',
-              800: '#b54212', 900: '#8f3612', 950: '#4a1906'
-            }
-          }
-        }
-      }
-    };
-  </script>
-  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <link rel="stylesheet" href="/app.css?v=2" />
+  <script defer charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased transition-colors duration-200 m-0 p-0">
   <div class="max-w-md mx-auto min-h-screen flex flex-col bg-white dark:bg-slate-900 shadow-xl border-x border-slate-200 dark:border-slate-800">
@@ -220,8 +203,16 @@
     document.getElementById('req-date').value = todayISO();
 
     let accessToken = '';
+    let clientToken = localStorage.getItem('puenfit_client_token') || '';
     let portalData = { client: null, appointments: [], bills: [], availability: [], booked_slots: [] };
     let selectedSlotTime = '';
+
+    function clientAuthHeaders(extra = {}) {
+      const h = Object.assign({}, extra);
+      if (clientToken) h['X-Client-Token'] = clientToken;
+      if (accessToken) h['Authorization'] = `Bearer ${accessToken}`;
+      return h;
+    }
 
     function showSection(name) {
       ['loading', 'setup', 'link', 'portal'].forEach(s => {
@@ -238,10 +229,41 @@
     }
 
     async function initLiffApp() {
+      const isStaffMode = new URLSearchParams(window.location.search).get('mode') === 'staff';
+      let fastFetchPromise = null;
+
+      // 0ms Instant Cache Render + Parallel API Revalidation before LIFF SDK even finishes init!
+      if (!isStaffMode) {
+        try {
+          const cached = localStorage.getItem('puenfit_client_cache');
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (parsed && parsed.linked && parsed.client) {
+              portalData = parsed;
+              renderPortal();
+              renderClientSlots();
+              showSection('portal');
+            }
+          }
+        } catch (_) {}
+        if (clientToken) {
+          fastFetchPromise = loadClientData(true);
+        }
+      }
+
+      // Wait for deferred LIFF SDK if still loading
+      if (!window.liff) {
+        await new Promise(resolve => {
+          if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', resolve, { once: true });
+          else setTimeout(resolve, 50);
+        });
+      }
+
       try {
-        const isStaffMode = new URLSearchParams(window.location.search).get('mode') === 'staff';
         await liff.init({ liffId: '2013148017-tc7dvoHZ' });
         if (!liff.isLoggedIn()) {
+          localStorage.removeItem('puenfit_client_token');
+          localStorage.removeItem('puenfit_client_cache');
           liff.login({ redirectUri: window.location.href });
           return;
         }
@@ -259,39 +281,60 @@
           showSection('link');
           return;
         }
-        await loadClientData();
+        const fastOk = fastFetchPromise ? await fastFetchPromise : false;
+        if (!fastOk) {
+          await loadClientData(false);
+        }
       } catch (err) {
-        document.getElementById('setup-title').textContent = 'ไม่สามารถเชื่อมต่อ LINE LIFF ได้';
-        document.getElementById('setup-desc').textContent = 'กรุณาเปิดลิงก์นี้ผ่านแอป LINE หรือตรวจสอบการตั้งค่า LIFF ID ครับ';
-        showSection('setup');
+        if (!portalData || !portalData.client) {
+          document.getElementById('setup-title').textContent = 'ไม่สามารถเชื่อมต่อ LINE LIFF ได้';
+          document.getElementById('setup-desc').textContent = 'กรุณาเปิดลิงก์นี้ผ่านแอป LINE หรือตรวจสอบการตั้งค่า LIFF ID ครับ';
+          showSection('setup');
+        }
       }
     }
 
-    async function loadClientData() {
-      const res = await fetch('/api/client-data', {
-        headers: { Authorization: `Bearer ${accessToken}` }
-      });
-      if (!res.ok) {
-        showSection('setup');
-        return;
-      }
-      const data = await res.json();
-      if (!data.linked) {
-        const p = data.line_profile || {};
-        document.getElementById('line-display-name').textContent = p.displayName ? `คุณ${p.displayName}` : '';
-        if (p.pictureUrl) {
-          const av = document.getElementById('line-avatar');
-          av.src = p.pictureUrl;
-          av.classList.remove('hidden');
+    async function loadClientData(silentOnAuthFail = false) {
+      try {
+        const res = await fetch('/api/client-data', {
+          headers: clientAuthHeaders()
+        });
+        if (!res.ok) {
+          if (res.status === 401 && silentOnAuthFail) {
+            clientToken = '';
+            localStorage.removeItem('puenfit_client_token');
+            return false;
+          }
+          showSection('setup');
+          return false;
         }
-        showSection('link');
-        return;
-      }
+        const data = await res.json();
+        if (data.client_token) {
+          clientToken = data.client_token;
+          localStorage.setItem('puenfit_client_token', clientToken);
+        }
+        if (!data.linked) {
+          localStorage.removeItem('puenfit_client_cache');
+          const p = data.line_profile || {};
+          document.getElementById('line-display-name').textContent = p.displayName ? `คุณ${p.displayName}` : '';
+          if (p.pictureUrl) {
+            const av = document.getElementById('line-avatar');
+            av.src = p.pictureUrl;
+            av.classList.remove('hidden');
+          }
+          showSection('link');
+          return true;
+        }
 
-      portalData = data;
-      renderPortal();
-      renderClientSlots();
-      showSection('portal');
+        portalData = data;
+        try { localStorage.setItem('puenfit_client_cache', JSON.stringify(data)); } catch (_) {}
+        renderPortal();
+        renderClientSlots();
+        showSection('portal');
+        return true;
+      } catch (_) {
+        return false;
+      }
     }
 
     async function submitPhoneLink() {
@@ -327,7 +370,7 @@
       }
       const res = await fetch('/api/client-link', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        headers: clientAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ phone })
       });
       const data = await res.json();
@@ -551,7 +594,7 @@
       if (!date || !time) { showToast('กรุณาเลือกวันที่และเวลาที่ต้องการนัด'); return; }
       const res = await fetch('/api/client-book', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        headers: clientAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ date, time })
       });
       if (!res.ok) {
@@ -567,7 +610,7 @@
       if (!confirm('ยืนยันการยกเลิกนัดหมายนี้ใช่ไหมครับ?')) return;
       const res = await fetch('/api/client-cancel', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        headers: clientAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ appointment_id })
       });
       if (!res.ok) {
@@ -585,7 +628,7 @@
       if (!w || w <= 0) { showToast('กรุณากรอกน้ำหนัก (kg)'); return; }
       const res = await fetch('/api/client-weight', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        headers: clientAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ weight: w })
       });
       if (!res.ok) { const d = await res.json(); showToast(d.error || 'บันทึกไม่สำเร็จ'); return; }
@@ -647,7 +690,7 @@
       try {
         const res = await fetch('/api/client-pay', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+          headers: clientAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ bill_id: pendingPayBillId, amount, note, slip_data: pendingSlipData })
         });
         if (!res.ok) { const d = await res.json(); showToast(d.error || 'แจ้งโอนไม่สำเร็จ'); return; }

@@ -1,7 +1,7 @@
 import { verifyLineToken } from '../_lib/auth.js';
 
 export async function onRequestPost({ request, env }) {
-  const profile = await verifyLineToken(request);
+  const profile = await verifyLineToken(request, env);
   if (!profile || !profile.userId) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
   const client = await env.DB.prepare('SELECT id FROM clients WHERE line_user_id = ?')
