@@ -318,10 +318,12 @@
         <!-- ==================== VIEW 5: FINANCE & SLIP VERIFICATION ==================== -->
         <section id="view-finance" class="hidden space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 text-xs">
-              <select id="fin-month-filter" onchange="renderFinance()" class="h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold cursor-pointer">
-                <option value="all">ทุกเดือน / ทั้งหมด</option>
-              </select>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="font-bold text-slate-500">ช่วงวันที่:</span>
+              <input id="fin-start" type="date" onchange="renderFinance()" onclick="this.showPicker && this.showPicker()" class="h-9 px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer" />
+              <span class="text-slate-400">ถึง</span>
+              <input id="fin-end" type="date" onchange="renderFinance()" onclick="this.showPicker && this.showPicker()" class="h-9 px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer" />
+              <button onclick="document.getElementById('fin-start').value=''; document.getElementById('fin-end').value=''; renderFinance();" class="h-9 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold cursor-pointer">ทั้งหมด</button>
             </div>
             <button onclick="exportFinanceCSV()" class="h-9 px-4 rounded-xl bg-[#162544] hover:bg-[#1e325c] text-white text-xs font-bold cursor-pointer">📥 Export CSV (Excel)</button>
           </div>
@@ -1420,20 +1422,19 @@
       showToast('ลบบันทึกน้ำหนักแล้ว');
     }
 
+    function getFilteredFinanceBills() {
+      const start = document.getElementById('fin-start')?.value || '';
+      const end = document.getElementById('fin-end')?.value || '';
+      return state.bills.filter(b => {
+        const d = (b.date || '').slice(0, 10);
+        if (start && d < start) return false;
+        if (end && d > end) return false;
+        return true;
+      });
+    }
+
     function renderFinance() {
-      const mSel = document.getElementById('fin-month-filter');
-      if (mSel) {
-        const months = [...new Set(state.bills.map(b => (b.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
-        const prev = mSel.value || 'all';
-        mSel.innerHTML = '<option value="all">ทุกเดือน / ทั้งหมด</option>' +
-          months.map(ym => {
-            const [y, m] = ym.split('-').map(Number);
-            return `<option value="${ym}">${thaiMonths[m - 1]} ${y + 543}</option>`;
-          }).join('');
-        mSel.value = months.includes(prev) ? prev : 'all';
-      }
-      const selMonth = mSel ? mSel.value : 'all';
-      const filteredBills = selMonth === 'all' ? state.bills : state.bills.filter(b => (b.date || '').startsWith(selMonth));
+      const filteredBills = getFilteredFinanceBills();
       const paidTotal = filteredBills.reduce((s, b) => s + Number(b.paid_amount ?? b.amount), 0);
       const unpaidTotal = filteredBills.reduce((s, b) => s + Math.max(0, Number(b.amount) - Number(b.paid_amount ?? b.amount)), 0);
       const pendingPays = (state.payments || []).filter(p => p.status === 'pending');
@@ -1784,9 +1785,9 @@
     }
 
     function exportFinanceCSV() {
-      const mSel = document.getElementById('fin-month-filter');
-      const selMonth = mSel ? mSel.value : 'all';
-      const rows = selMonth === 'all' ? state.bills : state.bills.filter(b => (b.date || '').startsWith(selMonth));
+      const start = document.getElementById('fin-start')?.value || 'all';
+      const end = document.getElementById('fin-end')?.value || 'all';
+      const rows = getFilteredFinanceBills();
       const header = ['เลขที่บิล', 'วันที่', 'ชื่อลูกค้า', 'แพ็คเกจ', 'ยอดเต็ม', 'ชำระแล้ว', 'ค้างชำระ', 'สถานะ'];
       const lines = [header.join(',')].concat(rows.map(b => {
         const c = getClient(b.client_id);
@@ -1798,7 +1799,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `puenfit-finance-${selMonth}.csv`;
+      a.download = `puenfit-finance-${start}_to_${end}.csv`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('ดาวน์โหลดไฟล์ CSV เรียบร้อย');

@@ -139,9 +139,13 @@
         <div id="c-history" class="space-y-2 text-xs"></div>
       </div>
 
-      <!-- Own Weight Progress (#2) -->
+      <!-- Own Weight Progress (#2 — Client can self-log!) -->
       <div class="space-y-2.5">
         <div class="text-sm font-bold text-slate-700 dark:text-slate-300">⚖️ บันทึกน้ำหนักของฉัน</div>
+        <div class="flex gap-2">
+          <input id="cw-input" type="number" step="0.1" placeholder="กรอกน้ำหนักวันนี้ (kg) เช่น 68.5" class="flex-1 h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+          <button onclick="submitClientWeight()" class="h-10 px-4 rounded-xl bg-blue-600 text-white text-xs font-bold cursor-pointer shrink-0">+ บันทึก</button>
+        </div>
         <div id="c-weights" class="space-y-2 text-xs"></div>
       </div>
 
@@ -544,6 +548,21 @@
       }
       await loadClientData();
       showToast('ยกเลิกนัดหมายเรียบร้อยแล้ว');
+    }
+
+    async function submitClientWeight() {
+      const inp = document.getElementById('cw-input');
+      const w = Number(inp.value);
+      if (!w || w <= 0) { showToast('กรุณากรอกน้ำหนัก (kg)'); return; }
+      const res = await fetch('/api/client-weight', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ weight: w })
+      });
+      if (!res.ok) { const d = await res.json(); showToast(d.error || 'บันทึกไม่สำเร็จ'); return; }
+      inp.value = '';
+      await loadClientData();
+      showToast(`บันทึกน้ำหนัก ${w} kg เรียบร้อย!`);
     }
 
     let pendingSlipData = '';
