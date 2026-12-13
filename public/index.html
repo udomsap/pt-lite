@@ -1553,7 +1553,14 @@
 
     async function confirmSigAndDeduct() {
       if (!hasDrawnSig) { showToast('กรุณาให้ลูกค้าเซ็นชื่อลงในกรอบก่อนยืนยัน'); return; }
-      const signature_data = sigCanvas.toDataURL('image/png');
+      const tmp = document.createElement('canvas');
+      tmp.width = 360; tmp.height = 150;
+      const tCtx = tmp.getContext('2d');
+      tCtx.fillStyle = '#FFFFFF';
+      tCtx.fillRect(0, 0, 360, 150);
+      tCtx.drawImage(sigCanvas, 0, 0, 360, 150);
+      let signature_data = tmp.toDataURL('image/webp', 0.6);
+      if (!signature_data.startsWith('data:image/webp')) signature_data = tmp.toDataURL('image/jpeg', 0.6);
       const lines = activeWorkoutExercises.map(e => `${e.name}${e.detail ? ' (' + e.detail + ')' : ''}`);
       const note = (document.getElementById('sig-workout-note')?.value || '').trim();
       if (note) lines.push(`โน้ต: ${note}`);

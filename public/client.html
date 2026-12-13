@@ -591,13 +591,14 @@
       reader.onload = (ev) => {
         const img = new Image();
         img.onload = () => {
-          const maxW = 800;
+          const maxW = 640;
           const scale = img.width > maxW ? maxW / img.width : 1;
           const canvas = document.createElement('canvas');
           canvas.width = Math.round(img.width * scale);
           canvas.height = Math.round(img.height * scale);
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          pendingSlipData = canvas.toDataURL('image/jpeg', 0.75);
+          pendingSlipData = canvas.toDataURL('image/webp', 0.65);
+          if (!pendingSlipData.startsWith('data:image/webp')) pendingSlipData = canvas.toDataURL('image/jpeg', 0.65);
           const prev = document.getElementById('cp-slip-preview');
           prev.src = pendingSlipData;
           prev.classList.remove('hidden');
