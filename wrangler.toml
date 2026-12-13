@@ -4,8 +4,8 @@ compatibility_date = "2026-01-01"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "pt-lite-db"
-database_id = "0567eb81-703f-426b-b62b-462b63c2d36d"
+database_name = "puenfit-db"
+database_id = "d3d6971e-bbfb-4c15-88ee-4b5a97e8c133"
 
 [vars]
 LIFF_ID = "2013148017-tc7dvoHZ"
