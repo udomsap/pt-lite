@@ -13,7 +13,7 @@ export function thaiNowStr() {
 export async function ensureSchema(db) {
   if (schemaReady) return;
   await db.batch([
-    db.prepare(`CREATE TABLE IF NOT EXISTS trainers (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, password TEXT NOT NULL, display_name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'trainer', active INTEGER NOT NULL DEFAULT 1)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS trainers (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, password TEXT NOT NULL, display_name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'trainer', active INTEGER NOT NULL DEFAULT 1, phone TEXT DEFAULT '', line_user_id TEXT DEFAULT '', reset_otp TEXT DEFAULT '', reset_otp_exp TEXT DEFAULT '', reset_requested_at TEXT DEFAULT '')`),
     db.prepare(`CREATE TABLE IF NOT EXISTS packages (id TEXT PRIMARY KEY, trainer_id TEXT NOT NULL DEFAULT 'tr_default', name TEXT NOT NULL, sessions INTEGER NOT NULL, price INTEGER NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS clients (id TEXT PRIMARY KEY, trainer_id TEXT NOT NULL DEFAULT 'tr_default', name TEXT NOT NULL, phone TEXT DEFAULT '', pkg_name TEXT DEFAULT 'ยังไม่มีแพ็คเกจ', total_sessions INTEGER DEFAULT 0, used_sessions INTEGER DEFAULT 0, expiry TEXT DEFAULT '-', line_user_id TEXT DEFAULT '', line_id TEXT DEFAULT '', dob TEXT DEFAULT '', occupation TEXT DEFAULT '', emergency_contact TEXT DEFAULT '', training_location TEXT DEFAULT '')`),
     db.prepare(`CREATE TABLE IF NOT EXISTS bills (id TEXT PRIMARY KEY, trainer_id TEXT NOT NULL DEFAULT 'tr_default', date TEXT NOT NULL, client_id TEXT NOT NULL, pkg_name TEXT NOT NULL, amount INTEGER NOT NULL, paid_amount INTEGER DEFAULT 0, payment_status TEXT DEFAULT 'paid', sessions INTEGER DEFAULT 0, promo_name TEXT DEFAULT '')`),
@@ -47,7 +47,12 @@ export async function ensureSchema(db) {
     "ALTER TABLE promotions ADD COLUMN min_amount INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE promotions ADD COLUMN target_pkg_id TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE promotions ADD COLUMN start_date TEXT NOT NULL DEFAULT ''",
-    "ALTER TABLE promotions ADD COLUMN end_date TEXT NOT NULL DEFAULT ''"
+    "ALTER TABLE promotions ADD COLUMN end_date TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE trainers ADD COLUMN phone TEXT DEFAULT ''",
+    "ALTER TABLE trainers ADD COLUMN line_user_id TEXT DEFAULT ''",
+    "ALTER TABLE trainers ADD COLUMN reset_otp TEXT DEFAULT ''",
+    "ALTER TABLE trainers ADD COLUMN reset_otp_exp TEXT DEFAULT ''",
+    "ALTER TABLE trainers ADD COLUMN reset_requested_at TEXT DEFAULT ''"
   ];
   for (const sql of migrations) {
     try { await db.prepare(sql).run(); } catch (_) {}

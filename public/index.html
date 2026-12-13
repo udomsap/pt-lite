@@ -57,10 +57,49 @@
           🔐 เข้าสู่ระบบ
         </button>
       </form>
+      <div class="flex items-center justify-between text-xs pt-1">
+        <button type="button" onclick="openForgotModal()" class="text-[#F26522] hover:underline font-bold cursor-pointer">ลืมรหัสผ่าน? (รับ OTP ทาง LINE)</button>
+        <a href="/staff-link.html" class="text-emerald-600 hover:underline font-bold">🔗 ผูก LINE ทีมงาน</a>
+      </div>
       <p id="trainer-login-err" class="hidden text-xs text-rose-500 font-semibold"></p>
       <div class="text-[11px] text-slate-400 pt-1">
         เทรนเนอร์เริ่มต้น: <strong>coach1</strong> / <strong>1234</strong> · แอดมิน: <strong>admin</strong> / <strong>admin1234</strong>
       </div>
+    </div>
+  </div>
+
+  <!-- FORGOT PASSWORD / LINE OTP MODAL -->
+  <div id="forgot-pwd-modal" class="hidden fixed inset-0 z-[110] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="text-base font-black">🔐 ลืมรหัสผ่าน / รับ OTP ทาง LINE</div>
+        <button onclick="document.getElementById('forgot-pwd-modal').classList.add('hidden')" class="text-xs text-slate-400 hover:text-slate-600 cursor-pointer">ปิด ✕</button>
+      </div>
+
+      <div id="fp-step-1" class="space-y-3 text-xs">
+        <p class="text-slate-500">กรอก ID ผู้ใช้งานของคุณ ระบบจะส่งรหัส OTP 6 หลักเข้า LINE ที่ผูกไว้ (หากยังไม่ได้ผูก LINE ระบบจะแจ้งเตือนไปที่หน้า Admin)</p>
+        <input id="fp-username" type="text" placeholder="กรอก ID ผู้ใช้งาน (เช่น coach1 หรือ admin)" class="w-full h-11 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+        <button onclick="requestPasswordOtp()" class="w-full h-11 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-bold text-sm cursor-pointer">
+          📩 ส่งรหัส OTP ทาง LINE
+        </button>
+      </div>
+
+      <div id="fp-step-2" class="hidden space-y-3 text-xs">
+        <div id="fp-info-msg" class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold"></div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">รหัส OTP 6 หลัก (จาก LINE)</label>
+          <input id="fp-otp" type="text" maxlength="6" placeholder="เช่น 123456" class="w-full h-11 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-lg tracking-widest font-black" />
+        </div>
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">ตั้งรหัสผ่านใหม่</label>
+          <input id="fp-new-pass" type="password" placeholder="อย่างน้อย 4 ตัวอักษร" class="w-full h-11 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+        </div>
+        <button onclick="verifyPasswordOtp()" class="w-full h-11 rounded-xl bg-[#F26522] hover:bg-[#D95316] text-white font-bold text-sm cursor-pointer">
+          ✅ ยืนยันและบันทึกรหัสผ่านใหม่
+        </button>
+      </div>
+
+      <div id="fp-msg" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
     </div>
   </div>
 
@@ -75,23 +114,33 @@
             <div class="text-xs text-slate-300">จัดการ ID & Password ของเทรนเนอร์เท่านั้น (ไม่สามารถเข้าถึงข้อมูลลูกค้าหรือข้อมูลเทรนเนอร์ได้)</div>
           </div>
         </div>
-        <button onclick="trainerLogout()" class="h-9 px-4 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer">ออกจากระบบ</button>
+        <div class="flex items-center gap-2">
+          <button onclick="copyStaffLinkUrl()" class="h-9 px-3.5 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white text-xs font-bold cursor-pointer">🔗 คัดลอกลิงก์ผูก LINE ทีมงาน</button>
+          <button onclick="trainerLogout()" class="h-9 px-4 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer">ออกจากระบบ</button>
+        </div>
       </div>
+
+      <!-- Pending Password Reset Alerts -->
+      <div id="adm-reset-alerts" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 space-y-2 text-xs"></div>
 
       <!-- Create New Trainer Account -->
       <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 text-xs">
         <div class="text-sm font-black">+ เพิ่มบัญชีเทรนเนอร์ใหม่</div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <input id="adm-new-user" type="text" placeholder="ID เข้าสู่ระบบ (เช่น coach2)" class="h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold" />
           <input id="adm-new-pass" type="text" placeholder="รหัสผ่าน (Password)" class="h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold" />
           <input id="adm-new-name" type="text" placeholder="ชื่อแสดง (เช่น โค้ชบี)" class="h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+          <input id="adm-new-phone" type="tel" placeholder="เบอร์โทร (สำหรับผูก LINE)" class="h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
         </div>
         <button onclick="adminCreateTrainer()" class="h-10 px-5 rounded-xl bg-[#F26522] hover:bg-[#D95316] text-white font-bold cursor-pointer">+ สร้างบัญชีเทรนเนอร์</button>
       </div>
 
       <!-- Trainer Accounts List -->
       <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 text-xs">
-        <div class="text-sm font-black">รายชื่อบัญชีในระบบ (ID / Password)</div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-sm font-black">รายชื่อบัญชีในระบบ (ID / Password / เบอร์ผูก LINE)</div>
+          <a href="/staff-link.html" target="_blank" class="text-xs font-bold text-emerald-600 hover:underline">เปิดหน้าผูก LINE ของฉัน ↗</a>
+        </div>
         <div id="adm-trainers-list" class="space-y-2"></div>
       </div>
     </div>
@@ -816,13 +865,40 @@
       const res = await apiFetch('/api/admin/trainers');
       if (!res.ok) return;
       const { trainers } = await res.json();
+
+      const resetReqs = trainers.filter(t => t.reset_requested_at);
+      const alertBox = document.getElementById('adm-reset-alerts');
+      if (resetReqs.length > 0) {
+        alertBox.classList.remove('hidden');
+        alertBox.innerHTML = `<div class="font-black text-sm">🔔 มีคำขอรีเซ็ตรหัสผ่าน (${resetReqs.length} รายการ)</div>` +
+          resetReqs.map(t => `
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-white/80 p-2.5 rounded-xl border border-amber-200">
+              <div><strong>${esc(t.display_name)}</strong> (@${esc(t.username)}) แจ้งลืมรหัสผ่านเมื่อ ${esc(t.reset_requested_at)}</div>
+              <button onclick="adminChangePassword('${t.id}', '${esc(t.username)}')" class="h-8 px-3 rounded-lg bg-[#F26522] text-white font-bold cursor-pointer">🔑 ตั้งรหัสผ่านใหม่</button>
+            </div>
+          `).join('');
+      } else {
+        alertBox.classList.add('hidden');
+      }
+
       document.getElementById('adm-trainers-list').innerHTML = trainers.map(t => `
         <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div class="font-bold text-sm">${esc(t.display_name)} <span class="text-xs font-mono text-[#F26522]">@${esc(t.username)}</span></div>
-            <div class="text-slate-500">${t.role === 'admin' ? '🛡️ Admin (จัดการบัญชีเท่านั้น)' : '🏋️ Trainer'} · ${t.active ? '● ใช้งานอยู่' : 'ระงับใช้งาน'}</div>
+            <div class="font-bold text-sm flex flex-wrap items-center gap-1.5">
+              <span>${esc(t.display_name)}</span>
+              <span class="text-xs font-mono text-[#F26522]">@${esc(t.username)}</span>
+              ${t.line_linked
+                ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">✓ LINE ผูกแล้ว</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-semibold">ยังไม่ผูก LINE</span>'}
+            </div>
+            <div class="text-slate-500 mt-0.5">
+              ${t.role === 'admin' ? '🛡️ Admin (จัดการบัญชีเท่านั้น)' : '🏋️ Trainer'}
+              · 📞 ${t.phone ? esc(t.phone) : 'ยังไม่ระบุเบอร์'}
+              · ${t.active ? '● ใช้งานอยู่' : 'ระงับใช้งาน'}
+            </div>
           </div>
-          <div class="flex items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button onclick="adminEditPhone('${t.id}', '${esc(t.username)}', '${esc(t.phone || '')}')" class="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer">📞 เบอร์โทร</button>
             <button onclick="adminChangePassword('${t.id}', '${esc(t.username)}')" class="h-8 px-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold cursor-pointer">🔑 เปลี่ยนรหัส</button>
             ${t.role !== 'admin' ? `<button onclick="adminToggleActive('${t.id}', ${t.active ? 0 : 1})" class="h-8 px-2.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-semibold cursor-pointer">${t.active ? 'ระงับ' : 'เปิดใช้'}</button>` : ''}
             ${t.role !== 'admin' ? `<button onclick="adminDeleteTrainer('${t.id}', '${esc(t.username)}')" class="h-8 px-2.5 rounded-lg bg-rose-500 text-white font-bold cursor-pointer">ลบ</button>` : ''}
@@ -834,17 +910,26 @@
       const username = document.getElementById('adm-new-user').value.trim();
       const password = document.getElementById('adm-new-pass').value.trim();
       const display_name = document.getElementById('adm-new-name').value.trim();
-      const res = await apiFetch('/api/admin/trainers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password, display_name }) });
+      const phone = document.getElementById('adm-new-phone').value.trim();
+      const res = await apiFetch('/api/admin/trainers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password, display_name, phone }) });
       const d = await res.json();
       if (!res.ok) { showToast(d.error || 'สร้างบัญชีไม่สำเร็จ'); return; }
-      ['adm-new-user', 'adm-new-pass', 'adm-new-name'].forEach(id => document.getElementById(id).value = '');
+      ['adm-new-user', 'adm-new-pass', 'adm-new-name', 'adm-new-phone'].forEach(id => document.getElementById(id).value = '');
       await loadAdminTrainers();
       showToast(`สร้างบัญชีเทรนเนอร์ @${d.username} เรียบร้อย`);
+    }
+    async function adminEditPhone(id, uname, curPhone) {
+      const phone = prompt(`กรอกเบอร์โทรสำหรับผูก LINE ของ @${uname}:`, curPhone);
+      if (phone === null) return;
+      await apiFetch(`/api/admin/trainers/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: phone.trim() }) });
+      await loadAdminTrainers();
+      showToast(`อัปเดตเบอร์โทรของ @${uname} แล้ว`);
     }
     async function adminChangePassword(id, uname) {
       const password = prompt(`กรอกรหัสผ่านใหม่สำหรับ @${uname}:`);
       if (!password || !password.trim()) return;
       await apiFetch(`/api/admin/trainers/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: password.trim() }) });
+      await loadAdminTrainers();
       showToast(`เปลี่ยนรหัสผ่านของ @${uname} แล้ว`);
     }
     async function adminToggleActive(id, active) {
@@ -856,6 +941,61 @@
       await apiFetch(`/api/admin/trainers/${id}`, { method: 'DELETE' });
       await loadAdminTrainers();
       showToast(`ลบบัญชี @${uname} แล้ว`);
+    }
+    function copyStaffLinkUrl() {
+      const url = `${window.location.origin}/staff-link.html`;
+      copyTextToClipboard(`🔗 ลิงก์ผูกบัญชี LINE ทีมงาน PUENFIT (กรอกเบอร์โทรที่ลงทะเบียนไว้):\n${url}`);
+    }
+    function openForgotModal() {
+      document.getElementById('fp-step-1').classList.remove('hidden');
+      document.getElementById('fp-step-2').classList.add('hidden');
+      document.getElementById('fp-msg').classList.add('hidden');
+      document.getElementById('fp-username').value = document.getElementById('trainer-user-input').value.trim();
+      document.getElementById('fp-otp').value = '';
+      document.getElementById('fp-new-pass').value = '';
+      document.getElementById('forgot-pwd-modal').classList.remove('hidden');
+    }
+    async function requestPasswordOtp() {
+      const username = document.getElementById('fp-username').value.trim();
+      const msgEl = document.getElementById('fp-msg');
+      msgEl.classList.add('hidden');
+      if (!username) { msgEl.className = 'p-3 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700'; msgEl.textContent = 'กรุณากรอก ID ผู้ใช้งาน'; msgEl.classList.remove('hidden'); return; }
+      const res = await fetch('/api/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'request', username }) });
+      const d = await res.json();
+      if (!res.ok) {
+        msgEl.className = 'p-3 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700';
+        msgEl.textContent = d.error || 'ส่งคำขอไม่สำเร็จ';
+        msgEl.classList.remove('hidden');
+        return;
+      }
+      if (d.mode === 'otp') {
+        document.getElementById('fp-step-1').classList.add('hidden');
+        document.getElementById('fp-info-msg').textContent = d.message;
+        document.getElementById('fp-step-2').classList.remove('hidden');
+      } else {
+        msgEl.className = 'p-3 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800';
+        msgEl.textContent = d.message;
+        msgEl.classList.remove('hidden');
+      }
+    }
+    async function verifyPasswordOtp() {
+      const username = document.getElementById('fp-username').value.trim();
+      const otp = document.getElementById('fp-otp').value.trim();
+      const newPassword = document.getElementById('fp-new-pass').value.trim();
+      const msgEl = document.getElementById('fp-msg');
+      msgEl.classList.add('hidden');
+      const res = await fetch('/api/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'verify', username, otp, newPassword }) });
+      const d = await res.json();
+      if (!res.ok) {
+        msgEl.className = 'p-3 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700';
+        msgEl.textContent = d.error || 'ตั้งรหัสผ่านใหม่ไม่สำเร็จ';
+        msgEl.classList.remove('hidden');
+        return;
+      }
+      msgEl.className = 'p-3 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700';
+      msgEl.textContent = d.message;
+      msgEl.classList.remove('hidden');
+      setTimeout(() => document.getElementById('forgot-pwd-modal').classList.add('hidden'), 1800);
     }
 
     async function loadState() {

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PUENFIT — ผูกบัญชี LINE ทีมงาน</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>body { font-family: 'Prompt', sans-serif; background: #F1F5F9; }</style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+  <div class="bg-white rounded-3xl p-6 max-w-sm w-full shadow-xl border border-slate-200 text-center">
+    <img src="/logo-icon.jpg" alt="PUENFIT" class="w-16 h-16 rounded-2xl mx-auto mb-3 object-cover shadow" />
+    <h1 class="text-xl font-bold text-slate-900">ผูกบัญชี LINE ทีมงาน</h1>
+    <p class="text-xs text-slate-500 mt-1 mb-5">สำหรับเทรนเนอร์และ Admin เพื่อรับรหัส OTP ลืมรหัสผ่านและแจ้งเตือนผ่าน LINE</p>
+
+    <div id="status-box" class="p-3 rounded-xl bg-slate-50 text-xs text-slate-600 mb-4">
+      กำลังเชื่อมต่อ LINE...
+    </div>
+
+    <div id="form-box" class="hidden text-left">
+      <div id="line-profile" class="flex items-center gap-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 mb-4">
+        <img id="line-pic" class="w-10 h-10 rounded-full object-cover bg-slate-200" alt="" />
+        <div class="min-w-0">
+          <div class="text-xs text-emerald-700 font-semibold">ตรวจพบบัญชี LINE แล้ว</div>
+          <div id="line-name" class="text-sm font-bold text-slate-900 truncate">-</div>
+        </div>
+      </div>
+
+      <label class="text-xs font-semibold text-slate-700 block mb-1">เบอร์โทรศัพท์ที่ลงทะเบียนกับ Admin</label>
+      <input id="staff-phone" type="tel" placeholder="เช่น 0812345678"
+        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-orange-500 mb-3" />
+
+      <button id="link-btn" onclick="submitStaffLink()"
+        class="w-full py-3 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white font-semibold text-sm shadow">
+        🔗 ยืนยันผูกบัญชี LINE
+      </button>
+    </div>
+
+    <div id="success-box" class="hidden p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+      <div class="text-2xl mb-1">✅</div>
+      <div class="font-bold text-emerald-800 text-sm">ผูกบัญชี LINE สำเร็จแล้ว!</div>
+      <div id="success-detail" class="text-xs text-emerald-700 mt-1"></div>
+      <a href="/" class="inline-block mt-4 px-5 py-2 rounded-xl bg-[#162544] text-white text-xs font-semibold">กลับหน้าเข้าสู่ระบบ</a>
+    </div>
+
+    <div id="err-box" class="hidden mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700"></div>
+  </div>
+
+  <script>
+    let accessToken = '';
+
+    async function init() {
+      const statusBox = document.getElementById('status-box');
+      try {
+        const cfg = await fetch('/api/config').then(r => r.json());
+        if (!cfg.liffId) throw new Error('ยังไม่ได้ตั้งค่า LIFF ID ในระบบ');
+        await liff.init({ liffId: cfg.liffId });
+        if (!liff.isLoggedIn()) {
+          liff.login({ redirectUri: window.location.href });
+          return;
+        }
+        accessToken = liff.getAccessToken();
+        const profile = await liff.getProfile();
+        document.getElementById('line-name').textContent = profile.displayName || 'ผู้ใช้ LINE';
+        if (profile.pictureUrl) document.getElementById('line-pic').src = profile.pictureUrl;
+        statusBox.classList.add('hidden');
+        document.getElementById('form-box').classList.remove('hidden');
+      } catch (e) {
+        statusBox.className = 'p-3 rounded-xl bg-rose-50 text-xs text-rose-700 mb-4';
+        statusBox.textContent = 'เชื่อมต่อ LINE ไม่สำเร็จ: ' + e.message;
+      }
+    }
+
+    async function submitStaffLink() {
+      const phone = document.getElementById('staff-phone').value.trim();
+      const errBox = document.getElementById('err-box');
+      const btn = document.getElementById('link-btn');
+      errBox.classList.add('hidden');
+      if (!phone) {
+        errBox.textContent = 'กรุณากรอกเบอร์โทรศัพท์';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'กำลังผูกบัญชี...';
+      try {
+        const res = await fetch('/api/staff-link-line', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, accessToken })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'ผูกบัญชีไม่สำเร็จ');
+        document.getElementById('form-box').classList.add('hidden');
+        document.getElementById('success-detail').textContent =
+          `ผูกกับบัญชี ${data.display_name} (ID: ${data.username}) เรียบร้อยแล้ว`;
+        document.getElementById('success-box').classList.remove('hidden');
+      } catch (e) {
+        errBox.textContent = e.message;
+        errBox.classList.remove('hidden');
+        btn.disabled = false;
+        btn.textContent = '🔗 ยืนยันผูกบัญชี LINE';
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

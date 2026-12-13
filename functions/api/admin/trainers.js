@@ -3,17 +3,28 @@ import { ensureSchema } from '../../_lib/db.js';
 export async function onRequestGet({ env }) {
   await ensureSchema(env.DB);
   const rows = await env.DB.prepare(
-    'SELECT id, username, display_name, role, active FROM trainers ORDER BY role ASC, rowid ASC'
+    'SELECT id, username, display_name, role, active, phone, line_user_id, reset_requested_at FROM trainers ORDER BY role ASC, rowid ASC'
   ).all();
-  return Response.json({ trainers: rows.results });
+  const trainers = rows.results.map(t => ({
+    id: t.id,
+    username: t.username,
+    display_name: t.display_name,
+    role: t.role,
+    active: t.active,
+    phone: t.phone || '',
+    line_linked: Boolean(t.line_user_id),
+    reset_requested_at: t.reset_requested_at || ''
+  }));
+  return Response.json({ trainers });
 }
 
 export async function onRequestPost({ request, env }) {
   await ensureSchema(env.DB);
-  const { username, password, display_name } = await request.json();
+  const { username, password, display_name, phone } = await request.json();
   const uname = String(username || '').trim().toLowerCase();
   const pass = String(password || '').trim();
   const dname = String(display_name || uname).trim();
+  const pnum = String(phone || '').trim();
   if (!uname || !pass) {
     return Response.json({ error: 'กรุณากรอก ID และรหัสผ่านให้ครบถ้วน' }, { status: 400 });
   }
@@ -23,7 +34,7 @@ export async function onRequestPost({ request, env }) {
   }
   const id = 'tr_' + Date.now();
   await env.DB.prepare(
-    "INSERT INTO trainers (id, username, password, display_name, role, active) VALUES (?, ?, ?, ?, 'trainer', 1)"
-  ).bind(id, uname, pass, dname).run();
-  return Response.json({ ok: true, id, username: uname, display_name: dname, role: 'trainer', active: 1 });
+    "INSERT INTO trainers (id, username, password, display_name, role, active, phone) VALUES (?, ?, ?, ?, 'trainer', 1, ?)"
+  ).bind(id, uname, pass, dname, pnum).run();
+  return Response.json({ ok: true, id, username: uname, display_name: dname, role: 'trainer', active: 1, phone: pnum, line_linked: false });
 }

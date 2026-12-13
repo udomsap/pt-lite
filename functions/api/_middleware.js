@@ -4,10 +4,12 @@ export async function onRequest(context) {
   const { request, env, next } = context;
   const path = new URL(request.url).pathname;
 
-  // Public or LINE-authenticated client routes
+  // Public or LINE-authenticated routes
   if (
     path === '/api/auth' ||
     path === '/api/config' ||
+    path === '/api/forgot-password' ||
+    path === '/api/staff-link-line' ||
     path.startsWith('/api/client-')
   ) {
     return next();
