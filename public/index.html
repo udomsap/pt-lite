@@ -59,7 +59,7 @@
       </form>
       <div class="flex items-center justify-between text-xs pt-1">
         <button type="button" onclick="openForgotModal()" class="text-[#F26522] hover:underline font-bold cursor-pointer">ลืมรหัสผ่าน? (รับ OTP ทาง LINE)</button>
-        <a href="/staff-link.html" class="text-emerald-600 hover:underline font-bold">🔗 ผูก LINE ทีมงาน</a>
+        <a href="https://liff.line.me/2013148017-tc7dvoHZ?mode=staff" class="text-emerald-600 hover:underline font-bold">🔗 ผูก LINE ทีมงาน</a>
       </div>
       <p id="trainer-login-err" class="hidden text-xs text-rose-500 font-semibold"></p>
       <div class="text-[11px] text-slate-400 pt-1">
@@ -139,7 +139,7 @@
       <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="text-sm font-black">รายชื่อบัญชีในระบบ (ID / Password / เบอร์ผูก LINE)</div>
-          <a href="/staff-link.html" target="_blank" class="text-xs font-bold text-emerald-600 hover:underline">เปิดหน้าผูก LINE ของฉัน ↗</a>
+          <a href="https://liff.line.me/2013148017-tc7dvoHZ?mode=staff" target="_blank" class="text-xs font-bold text-emerald-600 hover:underline">เปิดหน้าผูก LINE ของฉัน ↗</a>
         </div>
         <div id="adm-trainers-list" class="space-y-2"></div>
       </div>
@@ -987,7 +987,7 @@
       showToast(`ลบบัญชี @${uname} แล้ว`);
     }
     function copyStaffLinkUrl() {
-      const url = `${window.location.origin}/staff-link.html`;
+      const url = 'https://liff.line.me/2013148017-tc7dvoHZ?mode=staff';
       copyTextToClipboard(`🔗 ลิงก์ผูกบัญชี LINE ทีมงาน PUENFIT (กรอกเบอร์โทรที่ลงทะเบียนไว้):\n${url}`);
     }
     function openForgotModal() {

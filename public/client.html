@@ -246,12 +246,26 @@
           return;
         }
 
+        const isStaffMode = new URLSearchParams(window.location.search).get('mode') === 'staff';
         await liff.init({ liffId: cfg.liff_id });
         if (!liff.isLoggedIn()) {
-          liff.login();
+          liff.login({ redirectUri: window.location.href });
           return;
         }
         accessToken = liff.getAccessToken();
+        if (isStaffMode) {
+          const p = await liff.getProfile().catch(() => ({}));
+          document.getElementById('line-display-name').textContent = p.displayName ? `คุณ${p.displayName}` : '';
+          if (p.pictureUrl) {
+            const av = document.getElementById('line-avatar');
+            av.src = p.pictureUrl;
+            av.classList.remove('hidden');
+          }
+          const descEl = document.querySelector('#view-link p');
+          if (descEl) descEl.textContent = '🔗 โหมดผูกบัญชี LINE ทีมงาน (เทรนเนอร์ / Admin) — กรอกเบอร์โทรที่บันทึกไว้ในหน้า Admin เพื่อรับ OTP ทาง LINE';
+          showSection('link');
+          return;
+        }
         await loadClientData();
       } catch (err) {
         document.getElementById('setup-title').textContent = 'ไม่สามารถเชื่อมต่อ LINE LIFF ได้';
@@ -294,6 +308,28 @@
       if (!phone) {
         errEl.textContent = 'กรุณากรอกเบอร์โทรศัพท์';
         errEl.classList.remove('hidden');
+        return;
+      }
+      const isStaffMode = new URLSearchParams(window.location.search).get('mode') === 'staff';
+      if (isStaffMode) {
+        const res = await fetch('/api/staff-link-line', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, accessToken })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = data.error || 'ไม่สามารถผูกบัญชีได้';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        document.getElementById('view-link').innerHTML = `
+          <div class="text-center space-y-3 py-6">
+            <div class="text-4xl">✅</div>
+            <h2 class="text-lg font-black text-emerald-600">ผูกบัญชี LINE ทีมงานสำเร็จ!</h2>
+            <p class="text-sm text-slate-600 dark:text-slate-300">ผูกกับบัญชี <strong>${data.display_name}</strong> (@${data.username}) เรียบร้อยแล้ว</p>
+            <a href="/" class="inline-block mt-2 px-6 py-3 rounded-xl bg-[#162544] text-white text-sm font-bold">กลับหน้าเข้าสู่ระบบ</a>
+          </div>`;
         return;
       }
       const res = await fetch('/api/client-link', {
