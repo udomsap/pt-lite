@@ -1,5 +1,6 @@
 import { ensureSchema, thaiNowStr } from '../_lib/db.js';
 import { pushLineMessage } from '../_lib/line.js';
+import { hashPassword } from '../_lib/auth.js';
 
 function generateOTP() {
   const arr = new Uint32Array(1);
@@ -18,7 +19,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   const user = await env.DB.prepare(
-    'SELECT id, username, display_name, role, active, line_user_id, reset_otp, reset_otp_exp FROM trainers WHERE LOWER(username) = ?'
+    'SELECT id, username, display_name, role, active, line_user_id, reset_otp, reset_otp_exp, reset_otp_attempts FROM trainers WHERE LOWER(username) = ?'
   ).bind(username).first();
 
   if (!user || !user.active) {
@@ -34,7 +35,7 @@ export async function onRequestPost({ request, env }) {
       const otp = generateOTP();
       const expIso = new Date(Date.now() + 10 * 60 * 1000).toISOString();
       await env.DB.prepare(
-        'UPDATE trainers SET reset_otp = ?, reset_otp_exp = ? WHERE id = ?'
+        'UPDATE trainers SET reset_otp = ?, reset_otp_exp = ?, reset_otp_attempts = 0 WHERE id = ?'
       ).bind(otp, expIso, user.id).run();
 
       const msg = `🔐 รหัส OTP สำหรับตั้งรหัสผ่านใหม่ PUENFIT\n\nID: ${user.username}\nรหัส OTP: ${otp}\n\n(รหัสมีอายุ 10 นาที ห้ามแจ้งรหัสนี้แก่ผู้อื่น)`;
@@ -86,16 +87,26 @@ export async function onRequestPost({ request, env }) {
     if (!newPassword || newPassword.length < 4) {
       return Response.json({ error: 'รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร' }, { status: 400 });
     }
-    if (!user.reset_otp || user.reset_otp !== otp) {
-      return Response.json({ error: 'รหัส OTP ไม่ถูกต้อง' }, { status: 400 });
-    }
-    if (!user.reset_otp_exp || new Date(user.reset_otp_exp).getTime() < Date.now()) {
+    if (!user.reset_otp || !user.reset_otp_exp || new Date(user.reset_otp_exp).getTime() < Date.now()) {
       return Response.json({ error: 'รหัส OTP หมดอายุแล้ว กรุณากดขอรหัสใหม่' }, { status: 400 });
     }
+    if (user.reset_otp !== otp) {
+      const attempts = Number(user.reset_otp_attempts || 0) + 1;
+      if (attempts >= 5) {
+        await env.DB.prepare(
+          "UPDATE trainers SET reset_otp = '', reset_otp_exp = '', reset_otp_attempts = 0 WHERE id = ?"
+        ).bind(user.id).run();
+        return Response.json({ error: 'กรอกรหัส OTP ผิดครบ 5 ครั้ง รหัสถูกยกเลิกแล้ว กรุณากดขอรหัส OTP ใหม่' }, { status: 429 });
+      }
+      await env.DB.prepare('UPDATE trainers SET reset_otp_attempts = ? WHERE id = ?')
+        .bind(attempts, user.id).run();
+      return Response.json({ error: `รหัส OTP ไม่ถูกต้อง (เหลือโอกาสอีก ${5 - attempts} ครั้ง)` }, { status: 400 });
+    }
 
+    const hashedPass = await hashPassword(newPassword);
     await env.DB.prepare(
-      "UPDATE trainers SET password = ?, reset_otp = '', reset_otp_exp = '', reset_requested_at = '' WHERE id = ?"
-    ).bind(newPassword, user.id).run();
+      "UPDATE trainers SET password = ?, reset_otp = '', reset_otp_exp = '', reset_otp_attempts = 0, reset_requested_at = '' WHERE id = ?"
+    ).bind(hashedPass, user.id).run();
 
     return Response.json({
       ok: true,

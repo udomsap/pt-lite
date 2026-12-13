@@ -52,7 +52,8 @@ export async function ensureSchema(db) {
     "ALTER TABLE trainers ADD COLUMN line_user_id TEXT DEFAULT ''",
     "ALTER TABLE trainers ADD COLUMN reset_otp TEXT DEFAULT ''",
     "ALTER TABLE trainers ADD COLUMN reset_otp_exp TEXT DEFAULT ''",
-    "ALTER TABLE trainers ADD COLUMN reset_requested_at TEXT DEFAULT ''"
+    "ALTER TABLE trainers ADD COLUMN reset_requested_at TEXT DEFAULT ''",
+    "ALTER TABLE trainers ADD COLUMN reset_otp_attempts INTEGER DEFAULT 0"
   ];
   for (const sql of migrations) {
     try { await db.prepare(sql).run(); } catch (_) {}

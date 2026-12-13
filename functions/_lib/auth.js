@@ -10,7 +10,52 @@ export async function verifyLineToken(request) {
 }
 
 function getSigningSecret(env) {
-  return String(env.ADMIN_PIN || 'puenfit-2026-secret-key').trim();
+  return String(env.AUTH_SECRET || env.ADMIN_PIN || 'puenfit-2026-secret-key').trim();
+}
+
+function toHex(buf) {
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function fromHex(hex) {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return bytes;
+}
+
+export async function hashPassword(plain) {
+  const enc = new TextEncoder();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const keyMat = await crypto.subtle.importKey('raw', enc.encode(plain), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+    keyMat,
+    256
+  );
+  return `pbkdf2$${toHex(salt)}$${toHex(bits)}`;
+}
+
+export async function verifyPassword(plain, stored) {
+  if (!stored) return { ok: false, needsUpgrade: false };
+  if (stored.startsWith('pbkdf2$')) {
+    const parts = stored.split('$');
+    if (parts.length !== 3) return { ok: false, needsUpgrade: false };
+    const salt = fromHex(parts[1]);
+    const expectedHex = parts[2];
+    const enc = new TextEncoder();
+    const keyMat = await crypto.subtle.importKey('raw', enc.encode(plain), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+      keyMat,
+      256
+    );
+    const actualHex = toHex(bits);
+    if (actualHex.length !== expectedHex.length) return { ok: false, needsUpgrade: false };
+    let diff = 0;
+    for (let i = 0; i < actualHex.length; i++) diff |= actualHex.charCodeAt(i) ^ expectedHex.charCodeAt(i);
+    return { ok: diff === 0, needsUpgrade: false };
+  }
+  return { ok: plain === stored, needsUpgrade: plain === stored };
 }
 
 async function hmacHex(secret, message) {

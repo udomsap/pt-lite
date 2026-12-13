@@ -1,4 +1,5 @@
 import { pushLineMessage } from '../../../_lib/line.js';
+import { hashPassword } from '../../../_lib/auth.js';
 
 export async function onRequestPatch({ request, env, params }) {
   const { username, password, display_name, active, phone } = await request.json();
@@ -16,21 +17,22 @@ export async function onRequestPatch({ request, env, params }) {
     }
   }
 
-  const newPass = password ? String(password).trim() : target.password;
+  const plainNewPass = password ? String(password).trim() : '';
+  const newPass = plainNewPass ? await hashPassword(plainNewPass) : target.password;
   const newName = display_name !== undefined ? String(display_name).trim() : target.display_name;
   const newActive = active !== undefined ? (active ? 1 : 0) : target.active;
   const newPhone = phone !== undefined ? String(phone).trim() : (target.phone || '');
-  const clearReset = password ? '' : (target.reset_requested_at || '');
+  const clearReset = plainNewPass ? '' : (target.reset_requested_at || '');
 
   await env.DB.prepare(
     'UPDATE trainers SET username = ?, password = ?, display_name = ?, active = ?, phone = ?, reset_requested_at = ? WHERE id = ?'
   ).bind(newUser, newPass, newName, newActive, newPhone, clearReset, params.id).run();
 
-  if (password && target.line_user_id && env.LINE_CHANNEL_ACCESS_TOKEN) {
+  if (plainNewPass && target.line_user_id && env.LINE_CHANNEL_ACCESS_TOKEN) {
     await pushLineMessage(
       env,
       target.line_user_id,
-      `🔑 Admin ได้ตั้งรหัสผ่านใหม่ให้บัญชีของคุณแล้ว\n\nID: ${target.username}\nรหัสผ่านใหม่: ${newPass}\n\nสามารถเข้าสู่ระบบได้ทันทีครับ`
+      `🔑 Admin ได้ตั้งรหัสผ่านใหม่ให้บัญชีของคุณแล้ว\n\nID: ${newUser}\nรหัสผ่านใหม่: ${plainNewPass}\n\nสามารถเข้าสู่ระบบได้ทันทีครับ`
     );
   }
 

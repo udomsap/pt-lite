@@ -1,5 +1,5 @@
 import { ensureSchema } from '../_lib/db.js';
-import { createSessionToken, verifySessionToken } from '../_lib/auth.js';
+import { createSessionToken, verifySessionToken, verifyPassword, hashPassword } from '../_lib/auth.js';
 
 export async function onRequestGet({ request, env }) {
   const user = await verifySessionToken(request, env);
@@ -15,8 +15,16 @@ export async function onRequestPost({ request, env }) {
 
   const acc = await env.DB.prepare('SELECT * FROM trainers WHERE LOWER(username) = ? AND active = 1')
     .bind(uname).first();
-  if (!acc || acc.password !== pass) {
+  if (!acc) {
     return Response.json({ error: 'ชื่อผู้ใช้ (ID) หรือรหัสผ่านไม่ถูกต้อง' }, { status: 401 });
+  }
+  const check = await verifyPassword(pass, acc.password);
+  if (!check.ok) {
+    return Response.json({ error: 'ชื่อผู้ใช้ (ID) หรือรหัสผ่านไม่ถูกต้อง' }, { status: 401 });
+  }
+  if (check.needsUpgrade) {
+    const hashed = await hashPassword(pass);
+    await env.DB.prepare('UPDATE trainers SET password = ? WHERE id = ?').bind(hashed, acc.id).run();
   }
 
   const token = await createSessionToken(env, acc);
