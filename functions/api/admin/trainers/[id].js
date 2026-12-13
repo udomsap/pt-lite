@@ -1,9 +1,20 @@
 import { pushLineMessage } from '../../../_lib/line.js';
 
 export async function onRequestPatch({ request, env, params }) {
-  const { password, display_name, active, phone } = await request.json();
+  const { username, password, display_name, active, phone } = await request.json();
   const target = await env.DB.prepare('SELECT * FROM trainers WHERE id = ?').bind(params.id).first();
   if (!target) return Response.json({ error: 'ไม่พบบัญชีนี้' }, { status: 404 });
+
+  let newUser = target.username;
+  if (username !== undefined && String(username).trim()) {
+    const cleanU = String(username).trim().toLowerCase();
+    if (cleanU !== target.username.toLowerCase()) {
+      const dup = await env.DB.prepare('SELECT id FROM trainers WHERE LOWER(username) = ? AND id != ?')
+        .bind(cleanU, params.id).first();
+      if (dup) return Response.json({ error: 'ID นี้มีผู้ใช้งานแล้ว กรุณาใช้ชื่ออื่น' }, { status: 409 });
+      newUser = cleanU;
+    }
+  }
 
   const newPass = password ? String(password).trim() : target.password;
   const newName = display_name !== undefined ? String(display_name).trim() : target.display_name;
@@ -12,8 +23,8 @@ export async function onRequestPatch({ request, env, params }) {
   const clearReset = password ? '' : (target.reset_requested_at || '');
 
   await env.DB.prepare(
-    'UPDATE trainers SET password = ?, display_name = ?, active = ?, phone = ?, reset_requested_at = ? WHERE id = ?'
-  ).bind(newPass, newName, newActive, newPhone, clearReset, params.id).run();
+    'UPDATE trainers SET username = ?, password = ?, display_name = ?, active = ?, phone = ?, reset_requested_at = ? WHERE id = ?'
+  ).bind(newUser, newPass, newName, newActive, newPhone, clearReset, params.id).run();
 
   if (password && target.line_user_id && env.LINE_CHANNEL_ACCESS_TOKEN) {
     await pushLineMessage(
