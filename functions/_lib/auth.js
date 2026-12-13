@@ -9,8 +9,8 @@ export async function verifyLineToken(request) {
   return await res.json();
 }
 
-export function getAdminPin(env) {
-  return String(env.ADMIN_PIN || '1234').trim();
+function getSigningSecret(env) {
+  return String(env.ADMIN_PIN || 'puenfit-2026-secret-key').trim();
 }
 
 async function hmacHex(secret, message) {
@@ -22,20 +22,31 @@ async function hmacHex(secret, message) {
   return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-export async function createTrainerToken(env) {
-  const pin = getAdminPin(env);
-  const exp = Date.now() + 7 * 86400000; // 7 days
-  const payload = `trainer:${exp}`;
-  const sig = await hmacHex(pin + ':puenfit-secret', payload);
-  return `${payload}:${sig}`;
+export async function createSessionToken(env, user) {
+  const exp = Date.now() + 7 * 86400000;
+  const payload = btoa(unescape(encodeURIComponent(JSON.stringify({
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    display_name: user.display_name,
+    exp
+  }))));
+  const sig = await hmacHex(getSigningSecret(env), payload);
+  return `${payload}.${sig}`;
 }
 
-export async function verifyTrainerToken(request, env) {
+export async function verifySessionToken(request, env) {
   const token = request.headers.get('X-Trainer-Token') || '';
-  const parts = token.split(':');
-  if (parts.length !== 3 || parts[0] !== 'trainer') return false;
-  const exp = Number(parts[1]);
-  if (!exp || Date.now() > exp) return false;
-  const expected = await hmacHex(getAdminPin(env) + ':puenfit-secret', `trainer:${parts[1]}`);
-  return parts[2] === expected;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expected = await hmacHex(getSigningSecret(env), payload);
+  if (sig !== expected) return null;
+  try {
+    const data = JSON.parse(decodeURIComponent(escape(atob(payload))));
+    if (!data.exp || Date.now() > data.exp) return null;
+    return data; // { id, username, role, display_name, exp }
+  } catch (_) {
+    return null;
+  }
 }

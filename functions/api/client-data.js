@@ -18,14 +18,15 @@ export async function onRequestGet({ request, env }) {
     });
   }
 
+  const tid = client.trainer_id || 'tr_default';
   const [appointments, bills, availability, bookedSlots, packages, weight_logs] = await Promise.all([
     env.DB.prepare('SELECT id, date, time, status, workout_log FROM appointments WHERE client_id = ? ORDER BY date ASC, time ASC')
       .bind(client.id).all(),
     env.DB.prepare('SELECT id, date, pkg_name, amount, paid_amount, payment_status, sessions FROM bills WHERE client_id = ? ORDER BY rowid DESC')
       .bind(client.id).all(),
-    env.DB.prepare('SELECT id, date, start_time, end_time, is_open FROM availability_slots ORDER BY date ASC, start_time ASC').all(),
-    env.DB.prepare("SELECT date, time FROM appointments WHERE status IN ('requested', 'confirmed')").all(),
-    env.DB.prepare('SELECT id, name, sessions, price FROM packages').all(),
+    env.DB.prepare('SELECT id, date, start_time, end_time, is_open FROM availability_slots WHERE trainer_id = ? ORDER BY date ASC, start_time ASC').bind(tid).all(),
+    env.DB.prepare("SELECT date, time FROM appointments WHERE trainer_id = ? AND status IN ('requested', 'confirmed')").bind(tid).all(),
+    env.DB.prepare('SELECT id, name, sessions, price FROM packages WHERE trainer_id = ?').bind(tid).all(),
     env.DB.prepare('SELECT id, date, weight, note FROM weight_logs WHERE client_id = ? ORDER BY date DESC, rowid DESC')
       .bind(client.id).all()
   ]);

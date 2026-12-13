@@ -34,7 +34,7 @@
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased transition-colors duration-200 m-0 p-0">
 
-  <!-- TRAINER LOGIN OVERLAY -->
+  <!-- LOGIN OVERLAY (TRAINER & ADMIN) -->
   <div id="trainer-login-overlay" class="fixed inset-0 z-[100] bg-[#162544] flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 p-6 sm:p-7 space-y-5 shadow-2xl border border-white/10 text-center">
       <div class="w-16 h-16 rounded-2xl bg-white overflow-hidden shadow-md mx-auto border border-slate-200">
@@ -42,15 +42,58 @@
       </div>
       <div>
         <div class="text-xl font-black tracking-wide text-[#162544] dark:text-white">PUEN<span class="text-[#F26522]">FIT</span></div>
-        <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">กรุณากรอกรหัสผ่านโค้ชเพื่อเข้าสู่ระบบจัดการ</div>
+        <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">เข้าสู่ระบบด้วย ID และรหัสผ่านของคุณ</div>
       </div>
-      <form onsubmit="event.preventDefault(); submitTrainerLogin();" class="space-y-3">
-        <input id="trainer-pin-input" type="password" inputmode="numeric" placeholder="รหัสผ่านโค้ช (ค่าเริ่มต้น: 1234)" class="w-full h-12 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-base font-bold tracking-widest focus:outline-none focus:border-[#F26522]" />
+      <form onsubmit="event.preventDefault(); submitTrainerLogin();" class="space-y-3 text-left">
+        <div>
+          <label class="text-xs font-bold text-slate-500 block mb-1">ชื่อผู้ใช้ (ID)</label>
+          <input id="trainer-user-input" type="text" value="coach1" placeholder="เช่น coach1 หรือ admin" class="w-full h-11 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold focus:outline-none focus:border-[#F26522]" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-500 block mb-1">รหัสผ่าน (Password)</label>
+          <input id="trainer-pin-input" type="password" placeholder="กรอกรหัสผ่าน" class="w-full h-11 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold focus:outline-none focus:border-[#F26522]" />
+        </div>
         <button type="submit" class="w-full h-12 rounded-xl bg-[#F26522] hover:bg-[#D95316] text-white text-sm font-bold cursor-pointer shadow-md transition">
-          🔐 เข้าสู่ระบบโค้ช
+          🔐 เข้าสู่ระบบ
         </button>
       </form>
       <p id="trainer-login-err" class="hidden text-xs text-rose-500 font-semibold"></p>
+      <div class="text-[11px] text-slate-400 pt-1">
+        เทรนเนอร์เริ่มต้น: <strong>coach1</strong> / <strong>1234</strong> · แอดมิน: <strong>admin</strong> / <strong>admin1234</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN-ONLY PANEL (STRICTLY NO CLIENT OR TRAINER DATA ACCESS) -->
+  <div id="admin-panel-overlay" class="hidden fixed inset-0 z-[90] bg-slate-50 dark:bg-slate-950 overflow-y-auto p-4 sm:p-8">
+    <div class="max-w-3xl mx-auto space-y-6">
+      <div class="p-5 rounded-2xl bg-[#162544] text-white flex flex-wrap items-center justify-between gap-3 shadow-lg">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-white overflow-hidden shrink-0"><img src="/logo-icon.jpg" alt="PUENFIT" class="w-full h-full object-cover scale-125" /></div>
+          <div>
+            <div class="text-lg font-black">PUEN<span class="text-[#F26522]">FIT</span> · Admin Account Manager</div>
+            <div class="text-xs text-slate-300">จัดการ ID & Password ของเทรนเนอร์เท่านั้น (ไม่สามารถเข้าถึงข้อมูลลูกค้าหรือข้อมูลเทรนเนอร์ได้)</div>
+          </div>
+        </div>
+        <button onclick="trainerLogout()" class="h-9 px-4 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer">ออกจากระบบ</button>
+      </div>
+
+      <!-- Create New Trainer Account -->
+      <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 text-xs">
+        <div class="text-sm font-black">+ เพิ่มบัญชีเทรนเนอร์ใหม่</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input id="adm-new-user" type="text" placeholder="ID เข้าสู่ระบบ (เช่น coach2)" class="h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold" />
+          <input id="adm-new-pass" type="text" placeholder="รหัสผ่าน (Password)" class="h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold" />
+          <input id="adm-new-name" type="text" placeholder="ชื่อแสดง (เช่น โค้ชบี)" class="h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        </div>
+        <button onclick="adminCreateTrainer()" class="h-10 px-5 rounded-xl bg-[#F26522] hover:bg-[#D95316] text-white font-bold cursor-pointer">+ สร้างบัญชีเทรนเนอร์</button>
+      </div>
+
+      <!-- Trainer Accounts List -->
+      <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 text-xs">
+        <div class="text-sm font-black">รายชื่อบัญชีในระบบ (ID / Password)</div>
+        <div id="adm-trainers-list" class="space-y-2"></div>
+      </div>
     </div>
   </div>
 
@@ -64,7 +107,7 @@
         </div>
         <div>
           <div class="text-lg font-black tracking-wide text-white leading-tight">PUEN<span class="text-[#F26522]">FIT</span></div>
-          <div class="text-xs text-slate-300 mt-0.5">Trainer Workspace</div>
+          <div id="trainer-display-name" class="text-xs text-slate-300 mt-0.5">Trainer Workspace</div>
         </div>
       </div>
 
@@ -724,32 +767,95 @@
       }
       return res;
     }
+    let currentUser = null;
     async function submitTrainerLogin() {
-      const pin = document.getElementById('trainer-pin-input').value.trim();
+      const username = document.getElementById('trainer-user-input').value.trim();
+      const password = document.getElementById('trainer-pin-input').value.trim();
       const errEl = document.getElementById('trainer-login-err');
       errEl.classList.add('hidden');
-      const res = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
+      const res = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
       const data = await res.json();
-      if (!res.ok) { errEl.textContent = data.error || 'รหัสผ่านไม่ถูกต้อง'; errEl.classList.remove('hidden'); return; }
+      if (!res.ok) { errEl.textContent = data.error || 'ID หรือรหัสผ่านไม่ถูกต้อง'; errEl.classList.remove('hidden'); return; }
       trainerToken = data.token;
+      currentUser = data.user;
       localStorage.setItem('puenfit_trainer_token', trainerToken);
       document.getElementById('trainer-pin-input').value = '';
       document.getElementById('trainer-login-overlay').classList.add('hidden');
-      loadState();
+      routeByRole(currentUser);
+    }
+    function routeByRole(user) {
+      if (user && user.role === 'admin') {
+        document.getElementById('admin-panel-overlay').classList.remove('hidden');
+        loadAdminTrainers();
+      } else {
+        document.getElementById('admin-panel-overlay').classList.add('hidden');
+        const nameEl = document.getElementById('trainer-display-name');
+        if (nameEl && user) nameEl.textContent = user.display_name || user.username;
+        loadState();
+      }
     }
     function trainerLogout() {
       localStorage.removeItem('puenfit_trainer_token');
       trainerToken = '';
+      currentUser = null;
+      document.getElementById('admin-panel-overlay').classList.add('hidden');
       document.getElementById('trainer-login-overlay').classList.remove('hidden');
     }
     async function checkTrainerAuth() {
       if (!trainerToken) return;
       const res = await fetch('/api/auth', { headers: { 'X-Trainer-Token': trainerToken } });
       const data = await res.json();
-      if (data.authenticated) {
+      if (data.authenticated && data.user) {
+        currentUser = data.user;
         document.getElementById('trainer-login-overlay').classList.add('hidden');
-        loadState();
+        routeByRole(currentUser);
       }
+    }
+
+    async function loadAdminTrainers() {
+      const res = await apiFetch('/api/admin/trainers');
+      if (!res.ok) return;
+      const { trainers } = await res.json();
+      document.getElementById('adm-trainers-list').innerHTML = trainers.map(t => `
+        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-sm">${esc(t.display_name)} <span class="text-xs font-mono text-[#F26522]">@${esc(t.username)}</span></div>
+            <div class="text-slate-500">${t.role === 'admin' ? '🛡️ Admin (จัดการบัญชีเท่านั้น)' : '🏋️ Trainer'} · ${t.active ? '● ใช้งานอยู่' : 'ระงับใช้งาน'}</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="adminChangePassword('${t.id}', '${esc(t.username)}')" class="h-8 px-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold cursor-pointer">🔑 เปลี่ยนรหัส</button>
+            ${t.role !== 'admin' ? `<button onclick="adminToggleActive('${t.id}', ${t.active ? 0 : 1})" class="h-8 px-2.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-semibold cursor-pointer">${t.active ? 'ระงับ' : 'เปิดใช้'}</button>` : ''}
+            ${t.role !== 'admin' ? `<button onclick="adminDeleteTrainer('${t.id}', '${esc(t.username)}')" class="h-8 px-2.5 rounded-lg bg-rose-500 text-white font-bold cursor-pointer">ลบ</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+    async function adminCreateTrainer() {
+      const username = document.getElementById('adm-new-user').value.trim();
+      const password = document.getElementById('adm-new-pass').value.trim();
+      const display_name = document.getElementById('adm-new-name').value.trim();
+      const res = await apiFetch('/api/admin/trainers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password, display_name }) });
+      const d = await res.json();
+      if (!res.ok) { showToast(d.error || 'สร้างบัญชีไม่สำเร็จ'); return; }
+      ['adm-new-user', 'adm-new-pass', 'adm-new-name'].forEach(id => document.getElementById(id).value = '');
+      await loadAdminTrainers();
+      showToast(`สร้างบัญชีเทรนเนอร์ @${d.username} เรียบร้อย`);
+    }
+    async function adminChangePassword(id, uname) {
+      const password = prompt(`กรอกรหัสผ่านใหม่สำหรับ @${uname}:`);
+      if (!password || !password.trim()) return;
+      await apiFetch(`/api/admin/trainers/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: password.trim() }) });
+      showToast(`เปลี่ยนรหัสผ่านของ @${uname} แล้ว`);
+    }
+    async function adminToggleActive(id, active) {
+      await apiFetch(`/api/admin/trainers/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active }) });
+      await loadAdminTrainers();
+    }
+    async function adminDeleteTrainer(id, uname) {
+      if (!confirm(`ยืนยันการลบบัญชี @${uname}?`)) return;
+      await apiFetch(`/api/admin/trainers/${id}`, { method: 'DELETE' });
+      await loadAdminTrainers();
+      showToast(`ลบบัญชี @${uname} แล้ว`);
     }
 
     async function loadState() {

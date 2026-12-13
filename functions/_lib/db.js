@@ -13,16 +13,25 @@ export function thaiNowStr() {
 export async function ensureSchema(db) {
   if (schemaReady) return;
   await db.batch([
-    db.prepare(`CREATE TABLE IF NOT EXISTS packages (id TEXT PRIMARY KEY, name TEXT NOT NULL, sessions INTEGER NOT NULL, price INTEGER NOT NULL)`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS clients (id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT DEFAULT '', pkg_name TEXT DEFAULT 'ยังไม่มีแพ็คเกจ', total_sessions INTEGER DEFAULT 0, used_sessions INTEGER DEFAULT 0, expiry TEXT DEFAULT '-', line_user_id TEXT DEFAULT '', line_id TEXT DEFAULT '', dob TEXT DEFAULT '', occupation TEXT DEFAULT '', emergency_contact TEXT DEFAULT '', training_location TEXT DEFAULT '')`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS bills (id TEXT PRIMARY KEY, date TEXT NOT NULL, client_id TEXT NOT NULL, pkg_name TEXT NOT NULL, amount INTEGER NOT NULL, paid_amount INTEGER DEFAULT 0, payment_status TEXT DEFAULT 'paid', sessions INTEGER DEFAULT 0, promo_name TEXT DEFAULT '')`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS appointments (id TEXT PRIMARY KEY, client_id TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'requested', signature_data TEXT DEFAULT '', checked_in_at TEXT DEFAULT '', workout_log TEXT DEFAULT '')`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS availability_slots (id TEXT PRIMARY KEY, date TEXT NOT NULL, start_time TEXT NOT NULL, end_time TEXT DEFAULT '', is_open INTEGER NOT NULL DEFAULT 1, note TEXT DEFAULT '')`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS bill_payments (id TEXT PRIMARY KEY, bill_id TEXT NOT NULL, client_id TEXT NOT NULL, amount INTEGER NOT NULL, paid_at TEXT NOT NULL, note TEXT DEFAULT '', slip_data TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'verified')`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS promotions (id TEXT PRIMARY KEY, name TEXT NOT NULL, discount_type TEXT NOT NULL DEFAULT 'amount', discount_value INTEGER NOT NULL DEFAULT 0, bonus_sessions INTEGER NOT NULL DEFAULT 0, promo_condition TEXT NOT NULL DEFAULT 'no_min', min_amount INTEGER NOT NULL DEFAULT 0, target_pkg_id TEXT NOT NULL DEFAULT '', start_date TEXT NOT NULL DEFAULT '', end_date TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1)`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS weight_logs (id TEXT PRIMARY KEY, client_id TEXT NOT NULL, date TEXT NOT NULL, weight REAL NOT NULL, note TEXT DEFAULT '')`)
+    db.prepare(`CREATE TABLE IF NOT EXISTS trainers (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, password TEXT NOT NULL, display_name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'trainer', active INTEGER NOT NULL DEFAULT 1)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS packages (id TEXT PRIMARY KEY, trainer_id TEXT NOT NULL DEFAULT 'tr_default', name TEXT NOT NULL, sessions INTEGER NOT NULL, price INTEGER NOT NULL)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS clients (id TEXT PRIMARY KEY, trainer_id TEXT NOT NULL DEFAULT 'tr_default', name TEXT NOT NULL, phone TEXT DEFAULT '', pkg_name TEXT DEFAULT 'ยังไม่มีแพ็คเกจ', total_sessions INTEGER DEFAULT 0, used_sessions INTEGER DEFAULT 0, expiry TEXT DEFAULT '-', line_user_id TEXT DEFAULT '', line_id TEXT DEFAULT '', dob TEXT DEFAULT '', occupation TEXT DEFAULT '', emergency_contact TEXT DEFAULT '', training_location TEXT DEFAULT '')`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS bills (id TEXT PRIMARY KEY, trainer_id TEXT NOT NULL DEFAULT 'tr_default', date TEXT NOT NULL, client_id TEXT NOT NULL, pkg_name TEXT NOT NULL, amount INTEGER NOT NULL, paid_amount INTEGER DEFAULT 0, payment_status TEXT DEFAULT 'paid', sessions INTEGER DEFAULT 0, promo_name TEXT DEFAULT '')`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS appointments (id TEXT PRIMARY KEY, trainer_id TEXT NOT NULL DEFAULT 'tr_default', client_id TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'requested', signature_data TEXT DEFAULT '', checked_in_at TEXT DEFAULT '', workout_log TEXT DEFAULT '')`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS availability_slots (id TEXT PRIMARY KEY, trainer_id TEXT NOT NULL DEFAULT 'tr_default', date TEXT NOT NULL, start_time TEXT NOT NULL, end_time TEXT DEFAULT '', is_open INTEGER NOT NULL DEFAULT 1, note TEXT DEFAULT '')`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS bill_payments (id TEXT PRIMARY KEY, trainer_id TEXT NOT NULL DEFAULT 'tr_default', bill_id TEXT NOT NULL, client_id TEXT NOT NULL, amount INTEGER NOT NULL, paid_at TEXT NOT NULL, note TEXT DEFAULT '', slip_data TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'verified')`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS promotions (id TEXT PRIMARY KEY, trainer_id TEXT NOT NULL DEFAULT 'tr_default', name TEXT NOT NULL, discount_type TEXT NOT NULL DEFAULT 'amount', discount_value INTEGER NOT NULL DEFAULT 0, bonus_sessions INTEGER NOT NULL DEFAULT 0, promo_condition TEXT NOT NULL DEFAULT 'no_min', min_amount INTEGER NOT NULL DEFAULT 0, target_pkg_id TEXT NOT NULL DEFAULT '', start_date TEXT NOT NULL DEFAULT '', end_date TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS weight_logs (id TEXT PRIMARY KEY, trainer_id TEXT NOT NULL DEFAULT 'tr_default', client_id TEXT NOT NULL, date TEXT NOT NULL, weight REAL NOT NULL, note TEXT DEFAULT '')`)
   ]);
   const migrations = [
+    "ALTER TABLE packages ADD COLUMN trainer_id TEXT NOT NULL DEFAULT 'tr_default'",
+    "ALTER TABLE clients ADD COLUMN trainer_id TEXT NOT NULL DEFAULT 'tr_default'",
+    "ALTER TABLE bills ADD COLUMN trainer_id TEXT NOT NULL DEFAULT 'tr_default'",
+    "ALTER TABLE appointments ADD COLUMN trainer_id TEXT NOT NULL DEFAULT 'tr_default'",
+    "ALTER TABLE availability_slots ADD COLUMN trainer_id TEXT NOT NULL DEFAULT 'tr_default'",
+    "ALTER TABLE bill_payments ADD COLUMN trainer_id TEXT NOT NULL DEFAULT 'tr_default'",
+    "ALTER TABLE promotions ADD COLUMN trainer_id TEXT NOT NULL DEFAULT 'tr_default'",
+    "ALTER TABLE weight_logs ADD COLUMN trainer_id TEXT NOT NULL DEFAULT 'tr_default'",
     "ALTER TABLE clients ADD COLUMN line_user_id TEXT DEFAULT ''",
     "ALTER TABLE clients ADD COLUMN line_id TEXT DEFAULT ''",
     "ALTER TABLE clients ADD COLUMN dob TEXT DEFAULT ''",
@@ -43,5 +52,10 @@ export async function ensureSchema(db) {
   for (const sql of migrations) {
     try { await db.prepare(sql).run(); } catch (_) {}
   }
+  // Seed default Admin + default Trainer if not present
+  await db.batch([
+    db.prepare("INSERT OR IGNORE INTO trainers (id, username, password, display_name, role, active) VALUES ('tr_admin', 'admin', 'admin1234', 'ผู้ดูแลระบบ (Admin)', 'admin', 1)"),
+    db.prepare("INSERT OR IGNORE INTO trainers (id, username, password, display_name, role, active) VALUES ('tr_default', 'coach1', '1234', 'โค้ชหลัก (Coach 1)', 'trainer', 1)")
+  ]);
   schemaReady = true;
 }

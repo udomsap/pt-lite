@@ -1,10 +1,11 @@
 import { ensureSchema, thaiTodayISO } from '../_lib/db.js';
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, data }) {
   await ensureSchema(env.DB);
+  const tid = data.user.id;
   const body = await request.json();
   const { client_id, package_id, custom_name, custom_sessions, custom_price, promo_id = '', paid_amount, note = '' } = body;
-  const client = await env.DB.prepare('SELECT * FROM clients WHERE id = ?').bind(client_id).first();
+  const client = await env.DB.prepare('SELECT * FROM clients WHERE id = ? AND trainer_id = ?').bind(client_id, tid).first();
   if (!client) return Response.json({ error: 'ไม่พบข้อมูลลูกค้า' }, { status: 404 });
 
   let pkgName = custom_name || 'คอร์สกำหนดเอง';
@@ -53,16 +54,16 @@ export async function onRequestPost({ request, env }) {
   const expiryDate = thaiTodayISO(90);
 
   const stmts = [
-    env.DB.prepare('INSERT INTO bills (id, date, client_id, pkg_name, amount, paid_amount, payment_status, sessions, promo_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(billId, today, client_id, pkgName, finalPrice, initialPaid, paymentStatus, sessions, promoName),
-    env.DB.prepare('UPDATE clients SET pkg_name = ?, total_sessions = total_sessions + ?, expiry = ? WHERE id = ?')
-      .bind(pkgName, sessions, expiryDate, client_id)
+    env.DB.prepare('INSERT INTO bills (id, trainer_id, date, client_id, pkg_name, amount, paid_amount, payment_status, sessions, promo_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(billId, tid, today, client_id, pkgName, finalPrice, initialPaid, paymentStatus, sessions, promoName),
+    env.DB.prepare('UPDATE clients SET pkg_name = ?, total_sessions = total_sessions + ?, expiry = ? WHERE id = ? AND trainer_id = ?')
+      .bind(pkgName, sessions, expiryDate, client_id, tid)
   ];
 
   if (initialPaid > 0) {
     stmts.push(
-      env.DB.prepare('INSERT INTO bill_payments (id, bill_id, client_id, amount, paid_at, note, status) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        .bind('pay' + Date.now(), billId, client_id, initialPaid, today, note || 'ชำระงวดที่ 1', 'verified')
+      env.DB.prepare('INSERT INTO bill_payments (id, trainer_id, bill_id, client_id, amount, paid_at, note, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind('pay' + Date.now(), tid, billId, client_id, initialPaid, today, note || 'ชำระงวดที่ 1', 'verified')
     );
   }
 
