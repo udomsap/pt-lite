@@ -258,17 +258,35 @@
           </div>
         </section>
 
-        <!-- ==================== VIEW 3: CLIENTS & RENEWAL ALERTS ==================== -->
+        <!-- ==================== VIEW 3: CLIENTS DIRECTORY (CLEAN CRM TABLE) ==================== -->
         <section id="view-clients" class="hidden space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <input id="client-search" type="text" oninput="renderAll()" placeholder="ค้นหาชื่อหรือเบอร์โทรลูกค้า..." class="flex-1 min-w-[180px] h-10 px-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-600" />
-            <div class="flex flex-wrap gap-1.5 text-xs">
-              <button onclick="setClientFilter('all')" id="flt-all" class="h-10 px-3.5 rounded-xl bg-blue-600 text-white font-semibold cursor-pointer">ทั้งหมด</button>
-              <button onclick="setClientFilter('low')" id="flt-low" class="h-10 px-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer">ใกล้หมด (≤ 2)</button>
-              <button onclick="openModal('add-client-modal')" class="h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer shadow-sm">+ เพิ่มลูกค้าใหม่</button>
+          <!-- Top Search, Filter Pills & Add Button -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="relative flex-1">
+              <input id="client-search" type="text" oninput="renderAll()" placeholder="ค้นหาชื่อ, เบอร์โทร, ID Line หรือสถานที่เทรน..." class="w-full h-10 pl-3.5 pr-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-600" />
+            </div>
+            <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 text-xs">
+              <div class="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <button onclick="setClientFilter('all')" id="flt-all" class="h-8 px-3 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-sm cursor-pointer transition">ทั้งหมด</button>
+                <button onclick="setClientFilter('low')" id="flt-low" class="h-8 px-3 rounded-lg text-slate-600 dark:text-slate-300 font-semibold cursor-pointer transition">ใกล้หมด</button>
+                <button onclick="setClientFilter('none')" id="flt-none" class="h-8 px-3 rounded-lg text-slate-600 dark:text-slate-300 font-semibold cursor-pointer transition">ยังไม่มีคอร์ส</button>
+              </div>
+              <button onclick="editingClientId=null; document.getElementById('client-modal-title').textContent='เพิ่มลูกค้าใหม่'; ['nc-name','nc-phone','nc-line-id','nc-dob','nc-occupation','nc-emergency','nc-location'].forEach(id=>document.getElementById(id).value=''); openModal('add-client-modal')" class="h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer shadow-sm shrink-0">
+                + เพิ่มลูกค้าใหม่
+              </button>
             </div>
           </div>
-          <div id="clients-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+
+          <!-- Compact CRM Directory Card -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="hidden md:grid md:grid-cols-12 gap-3 px-5 py-3 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500 dark:text-slate-400">
+              <div class="col-span-4">ลูกค้า & ช่องทางติดต่อ</div>
+              <div class="col-span-3">คอร์สปัจจุบัน</div>
+              <div class="col-span-2">คงเหลือ</div>
+              <div class="col-span-3 text-right">จัดการด่วน</div>
+            </div>
+            <div id="clients-list" class="divide-y divide-slate-100 dark:divide-slate-800"></div>
+          </div>
         </section>
 
         <!-- ==================== VIEW 4: PACKAGES & PROMOTIONS ==================== -->
@@ -373,7 +391,44 @@
     </div>
   </div>
 
-  <!-- CLIENT TRAINING HISTORY MODAL -->
+  <!-- UNIFIED CLIENT 360 PROFILE MODAL (INFO + HISTORY + BILLS) -->
+  <div id="client-detail-modal" onclick="if(event.target===this) closeModal('client-detail-modal')" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-xl max-h-[88vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden text-xs">
+      <!-- Header -->
+      <div class="px-5 py-4 bg-[#162544] text-white flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="cd-avatar" class="w-11 h-11 rounded-xl bg-[#F26522] text-white font-black text-base flex items-center justify-center shrink-0">P</div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h3 id="cd-name" class="text-base font-black truncate">คุณ-</h3>
+              <span id="cd-line-badge"></span>
+            </div>
+            <div id="cd-pkg-sub" class="text-xs text-slate-300 truncate mt-0.5">-</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="cd-edit-btn" class="h-8 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold cursor-pointer">✏️ แก้ไข</button>
+          <button onclick="closeModal('client-detail-modal')" class="h-8 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer">✕</button>
+        </div>
+      </div>
+
+      <!-- 3 Clean Tabs -->
+      <div class="px-5 pt-3 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex gap-1">
+        <button onclick="switchClientDetailTab('info')" id="cd-tab-info" class="px-3.5 py-2 rounded-t-xl font-bold border-b-2 border-[#F26522] text-[#F26522] cursor-pointer">👤 ข้อมูลลูกค้า</button>
+        <button onclick="switchClientDetailTab('history')" id="cd-tab-history" class="px-3.5 py-2 rounded-t-xl font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">📋 ประวัติเทรน</button>
+        <button onclick="switchClientDetailTab('bills')" id="cd-tab-bills" class="px-3.5 py-2 rounded-t-xl font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">🧾 บิล & ชำระเงิน</button>
+      </div>
+
+      <!-- Tab Body -->
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+        <div id="cd-pane-info" class="space-y-4"></div>
+        <div id="cd-pane-history" class="hidden space-y-3"></div>
+        <div id="cd-pane-bills" class="hidden space-y-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CLIENT TRAINING HISTORY MODAL (Legacy fallback) -->
   <div id="client-history-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
     <div class="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 text-xs shadow-2xl">
       <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
@@ -906,8 +961,13 @@
 
     function setClientFilter(f) {
       clientFilter = f;
-      document.getElementById('flt-all').className = f === 'all' ? 'px-3 py-2 rounded-xl bg-blue-600 text-white font-semibold cursor-pointer' : 'px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer';
-      document.getElementById('flt-low').className = f === 'low' ? 'px-3 py-2 rounded-xl bg-blue-600 text-white font-semibold cursor-pointer' : 'px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer';
+      ['all', 'low', 'none'].forEach(k => {
+        const el = document.getElementById('flt-' + k);
+        if (!el) return;
+        el.className = f === k
+          ? 'h-8 px-3 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-sm cursor-pointer transition'
+          : 'h-8 px-3 rounded-lg text-slate-600 dark:text-slate-300 font-semibold cursor-pointer transition';
+      });
       renderAll();
     }
 
@@ -946,7 +1006,11 @@
       const confirmed = state.appointments.filter(a => a.status === 'confirmed');
       const requested = state.appointments.filter(a => a.status === 'requested');
       const done = state.appointments.filter(a => a.status === 'done');
-      const lowClients = state.clients.filter(c => (c.total_sessions - c.used_sessions) <= 2);
+      const lowClients = state.clients.filter(c => c.total_sessions > 0 && (c.total_sessions - c.used_sessions) <= 2);
+      const noPkgClients = state.clients.filter(c => Number(c.total_sessions || 0) === 0);
+      const fltAllEl = document.getElementById('flt-all'); if (fltAllEl) fltAllEl.textContent = `ทั้งหมด (${state.clients.length})`;
+      const fltLowEl = document.getElementById('flt-low'); if (fltLowEl) fltLowEl.textContent = `ใกล้หมด (${lowClients.length})`;
+      const fltNoneEl = document.getElementById('flt-none'); if (fltNoneEl) fltNoneEl.textContent = `ยังไม่มีคอร์ส (${noPkgClients.length})`;
 
       const bReq = document.getElementById('badge-req-desk'); bReq.textContent = requested.length; bReq.classList.toggle('hidden', requested.length === 0);
       const bChk = document.getElementById('badge-chk-desk'); bChk.textContent = confirmed.length; bChk.classList.toggle('hidden', confirmed.length === 0);
@@ -1012,38 +1076,78 @@
           }).join('');
 
       const q = (document.getElementById('client-search')?.value || '').trim().toLowerCase();
-      const filtered = state.clients.filter(c => c.name.toLowerCase().includes(q) && (clientFilter === 'all' || (c.total_sessions - c.used_sessions) <= 2));
+      const filtered = state.clients.filter(c => {
+        const hay = `${c.name || ''} ${c.phone || ''} ${c.line_id || ''} ${c.training_location || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+        const tot = Number(c.total_sessions || 0);
+        const rem = tot - Number(c.used_sessions || 0);
+        if (clientFilter === 'low') return tot > 0 && rem <= 2;
+        if (clientFilter === 'none') return tot === 0;
+        return true;
+      });
       document.getElementById('clients-list').innerHTML = filtered.length === 0
-        ? `<div class="col-span-2 p-6 rounded-2xl bg-white dark:bg-slate-900 text-xs text-slate-400 text-center">ไม่พบลูกค้า</div>`
+        ? `<div class="p-8 text-xs text-slate-400 text-center">ไม่พบรายชื่อลูกค้าที่ค้นหา</div>`
         : filtered.map(c => {
-            const rem = c.total_sessions - c.used_sessions;
-            const pct = Math.min(100, Math.round((c.used_sessions / Math.max(1, c.total_sessions)) * 100));
+            const tot = Number(c.total_sessions || 0);
+            const used = Number(c.used_sessions || 0);
+            const rem = Math.max(0, tot - used);
+            const remPct = tot > 0 ? Math.min(100, Math.round((rem / tot) * 100)) : 0;
+            const isLow = tot > 0 && rem <= 2;
+            const hasPendingSlip = (state.payments || []).some(p => p.client_id === c.id && p.status === 'pending');
+            const hasUnpaid = state.bills.some(b => b.client_id === c.id && Number(b.paid_amount ?? b.amount) < Number(b.amount));
+            const initial = (c.name || '?').trim().charAt(0).toUpperCase();
+            const subMeta = [
+              c.phone ? `📞 ${esc(c.phone)}` : '',
+              c.training_location ? `📍 ${esc(c.training_location)}` : (c.line_id ? `LINE: ${esc(c.line_id)}` : '')
+            ].filter(Boolean).join(' · ') || 'ยังไม่ได้ระบุเบอร์โทร/สถานที่';
+
             return `
-              <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border ${rem <= 2 ? 'border-amber-400 dark:border-amber-500/60' : 'border-slate-200 dark:border-slate-800'} shadow-sm space-y-3">
-                <div class="flex justify-between items-start gap-2">
-                  <div>
-                    <div class="font-bold text-base flex items-center gap-2">
-                      <span>คุณ${c.name}</span>
+              <div onclick="openClientDetailModal('${c.id}', 'info')" class="px-4 sm:px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer grid grid-cols-1 md:grid-cols-12 gap-2.5 md:gap-3 items-center">
+                <!-- Col 1: Avatar + Name + Contact -->
+                <div class="md:col-span-4 flex items-center gap-3 min-w-0">
+                  <div class="w-9 h-9 rounded-full bg-[#162544] text-white font-black text-xs flex items-center justify-center shrink-0">${esc(initial)}</div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-bold text-sm text-slate-900 dark:text-white truncate">คุณ${esc(c.name)}</span>
                       ${c.line_user_id
-                        ? `<span class="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold">LINE ผูกแล้ว ✓</span>`
-                        : `<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs font-semibold">ยังไม่ผูก LINE</span>`}
+                        ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">LINE ✓</span>`
+                        : ''}
+                      ${hasPendingSlip
+                        ? `<span class="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[10px] font-bold shrink-0">รอตรวจสลิป</span>`
+                        : hasUnpaid
+                          ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold shrink-0">ค้างชำระ</span>`
+                          : ''}
                     </div>
-                    <div class="text-xs text-slate-500 mt-0.5">${c.phone ? `📞 ${esc(c.phone)}` : ''}${c.line_id ? ` · LINE: ${esc(c.line_id)}` : ''}${c.training_location ? ` · 📍 ${esc(c.training_location)}` : ''}</div>
-                    <div class="text-xs text-slate-500">${c.pkg_name} · หมดอายุ ${fmtThaiDate(c.expiry, true)}</div>
-                    ${(c.dob || c.occupation || c.emergency_contact) ? `<div class="text-[11px] text-slate-400 mt-0.5">${[c.dob ? `เกิด ${fmtThaiDate(c.dob, true)}` : '', c.occupation ? `อาชีพ: ${c.occupation}` : '', c.emergency_contact ? `ฉุกเฉิน: ${c.emergency_contact}` : ''].filter(Boolean).join(' · ')}</div>` : ''}
+                    <div class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${subMeta}</div>
                   </div>
-                  <span class="px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 ${rem <= 2 ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300' : 'bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300'}">เหลือ ${rem}/${c.total_sessions}</span>
                 </div>
-                <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full ${rem <= 2 ? 'bg-amber-500' : 'bg-blue-600'}" style="width:${pct}%"></div></div>
-                <div class="flex justify-between items-center pt-1 text-xs">
-                  <span class="${rem <= 2 ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400'}">${rem <= 2 ? '⚠ ควรเตือนซื้อคอร์สเพิ่ม' : 'สถานะปกติ'}</span>
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <button onclick="openEditClientModal('${c.id}')" class="h-9 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold transition cursor-pointer" title="แก้ไขข้อมูลลูกค้า">✏️</button>
-                    <button onclick="openClientHistoryModal('${c.id}')" class="h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold transition cursor-pointer">📋 ประวัติเทรน</button>
-                    <button onclick="openClientBillsModal('${c.id}')" class="h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold transition cursor-pointer">🧾 บิล & ชำระเงิน</button>
-                    <button onclick="openNewApptModal(selectedDate); document.getElementById('na-client').value='${c.id}'" class="h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold transition cursor-pointer">+ นัดเทรน</button>
-                    <button onclick="openSellModal('${c.id}')" class="h-9 px-3 rounded-xl bg-blue-600 text-white font-semibold transition cursor-pointer">ซื้อคอร์ส</button>
-                  </div>
+
+                <!-- Col 2: Current Course -->
+                <div class="md:col-span-3 min-w-0 flex md:block items-center justify-between text-xs">
+                  ${tot === 0
+                    ? `<span class="text-slate-400">ยังไม่มีแพ็คเกจ</span>`
+                    : `<div class="font-semibold text-slate-800 dark:text-slate-200 truncate">${esc(c.pkg_name)}</div>
+                       <div class="text-[11px] text-slate-400">หมดอายุ ${fmtThaiDate(c.expiry, true)}</div>`}
+                </div>
+
+                <!-- Col 3: Remaining Sessions Pill & Bar -->
+                <div class="md:col-span-2">
+                  ${tot === 0
+                    ? `<span class="inline-block px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-semibold">0 ครั้ง</span>`
+                    : `<div class="flex items-center justify-between text-xs mb-1">
+                         <span class="font-black ${isLow ? 'text-amber-600 dark:text-amber-400' : 'text-slate-800 dark:text-slate-200'}">เหลือ ${rem}/${tot}</span>
+                         ${isLow ? `<span class="text-[10px] font-bold text-amber-600">ใกล้หมด</span>` : ''}
+                       </div>
+                       <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                         <div class="h-full ${isLow ? 'bg-amber-500' : 'bg-blue-600'}" style="width:${remPct}%"></div>
+                       </div>`}
+                </div>
+
+                <!-- Col 4: Aligned Quick Actions (Never wraps awkwardly!) -->
+                <div class="md:col-span-3 flex items-center justify-end gap-1.5 pt-1 md:pt-0" onclick="event.stopPropagation()">
+                  <button onclick="openNewApptModal(selectedDate); document.getElementById('na-client').value='${c.id}'" class="h-8 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition cursor-pointer shrink-0">+ นัด</button>
+                  <button onclick="openSellModal('${c.id}')" class="h-8 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer shrink-0">${tot > 0 ? 'ต่อคอร์ส' : 'ซื้อคอร์ส'}</button>
+                  <button onclick="openClientDetailModal('${c.id}', 'info')" class="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-600 text-xs font-semibold text-slate-600 dark:text-slate-300 transition cursor-pointer shrink-0">โปรไฟล์ ›</button>
                 </div>
               </div>
             `;
@@ -1099,7 +1203,149 @@
       }
 
       renderFinance();
+      if (activeClientDetailId) renderClientDetailModal(activeClientDetailId);
       if (activeClientBillsId) renderClientBillsModal(activeClientBillsId);
+    }
+
+    let activeClientDetailId = null;
+    let activeClientDetailTab = 'info';
+
+    function openClientDetailModal(cid, tab = 'info') {
+      activeClientDetailId = cid;
+      activeClientDetailTab = tab;
+      renderClientDetailModal(cid);
+      switchClientDetailTab(tab);
+      openModal('client-detail-modal');
+    }
+
+    function switchClientDetailTab(tab) {
+      activeClientDetailTab = tab;
+      ['info', 'history', 'bills'].forEach(t => {
+        const pane = document.getElementById('cd-pane-' + t);
+        const btn = document.getElementById('cd-tab-' + t);
+        if (pane) pane.classList.toggle('hidden', t !== tab);
+        if (btn) {
+          btn.className = t === tab
+            ? 'px-3.5 py-2 rounded-t-xl font-bold border-b-2 border-[#F26522] text-[#F26522] cursor-pointer'
+            : 'px-3.5 py-2 rounded-t-xl font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer';
+        }
+      });
+    }
+
+    function renderClientDetailModal(cid) {
+      const c = getClient(cid);
+      if (!c) return;
+      const tot = Number(c.total_sessions || 0);
+      const used = Number(c.used_sessions || 0);
+      const rem = Math.max(0, tot - used);
+
+      document.getElementById('cd-avatar').textContent = (c.name || '?').trim().charAt(0).toUpperCase();
+      document.getElementById('cd-name').textContent = `คุณ${c.name}`;
+      document.getElementById('cd-line-badge').innerHTML = c.line_user_id
+        ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[11px] font-bold">LINE ผูกแล้ว ✓</span>`
+        : `<span class="px-2 py-0.5 rounded-md bg-white/10 text-slate-300 text-[11px] font-semibold">ยังไม่ผูก LINE</span>`;
+      document.getElementById('cd-pkg-sub').textContent = tot > 0
+        ? `${c.pkg_name} · คงเหลือ ${rem}/${tot} ครั้ง · หมดอายุ ${fmtThaiDate(c.expiry, true)}`
+        : 'ยังไม่มีแพ็คเกจที่ใช้งานอยู่';
+      document.getElementById('cd-edit-btn').onclick = () => { closeModal('client-detail-modal'); openEditClientModal(cid); };
+
+      const doneList = state.appointments
+        .filter(a => a.client_id === cid && a.status === 'done')
+        .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+      const bills = state.bills.filter(b => b.client_id === cid);
+      const pendingPays = (state.payments || []).filter(p => p.client_id === cid && p.status === 'pending');
+
+      document.getElementById('cd-tab-history').textContent = `📋 ประวัติเทรน (${doneList.length})`;
+      document.getElementById('cd-tab-bills').textContent = `🧾 บิล & ชำระเงิน (${bills.length}${pendingPays.length ? ' · 🔔' + pendingPays.length : ''})`;
+
+      // Tab 1: Personal Info
+      const fieldCard = (label, val) => `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <div class="text-[11px] text-slate-400 font-semibold">${label}</div>
+          <div class="text-xs font-bold text-slate-800 dark:text-slate-100 mt-0.5">${val || '<span class="text-slate-400 font-normal">ไม่ได้ระบุ</span>'}</div>
+        </div>
+      `;
+      document.getElementById('cd-pane-info').innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          ${fieldCard('📞 เบอร์โทรศัพท์', c.phone ? `<a href="tel:${esc(c.phone)}" class="text-blue-600 hover:underline">${esc(c.phone)}</a>` : '')}
+          ${fieldCard('💬 ID Line', esc(c.line_id))}
+          ${fieldCard('📍 สถานที่เทรน', esc(c.training_location))}
+          ${fieldCard('🎂 วัน/เดือน/ปีเกิด', c.dob ? fmtThaiDate(c.dob) : '')}
+          ${fieldCard('💼 อาชีพ', esc(c.occupation))}
+          ${fieldCard('🚨 ผู้ติดต่อกรณีฉุกเฉิน', esc(c.emergency_contact))}
+        </div>
+        <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button onclick="closeModal('client-detail-modal'); openNewApptModal(selectedDate); document.getElementById('na-client').value='${c.id}'" class="flex-1 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold cursor-pointer">+ ลงนัดเทรน</button>
+          <button onclick="closeModal('client-detail-modal'); openSellModal('${c.id}')" class="flex-1 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer">${tot > 0 ? '+ ต่อคอร์ส / ออกบิล' : '+ ซื้อคอร์สแรก'}</button>
+        </div>
+      `;
+
+      // Tab 2: Workout History
+      document.getElementById('cd-pane-history').innerHTML = doneList.length === 0
+        ? `<div class="p-8 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-center text-slate-400">ยังไม่มีประวัติการเทรนที่เซ็นรับแล้ว</div>`
+        : doneList.map((a, idx) => `
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-bold text-sm">ครั้งที่ ${doneList.length - idx} · ${fmtThaiDate(a.date, true)} (${a.time} น.)</div>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="copyDoneForLine('${a.id}')" class="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-semibold cursor-pointer">📋 ส่ง LINE</button>
+                  <button onclick="viewSig('${a.id}')" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-blue-600 dark:text-blue-400 font-semibold cursor-pointer">ดูลายเซ็น</button>
+                </div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 whitespace-pre-line text-slate-600 dark:text-slate-300">
+                ${a.workout_log ? '🏋️ ' + esc(a.workout_log) : '<span class="text-slate-400">ไม่ได้บันทึกท่าออกกำลังกายไว้</span>'}
+              </div>
+            </div>
+          `).join('');
+
+      // Tab 3: Bills & Slips
+      const pendingHtml = pendingPays.length > 0
+        ? `<div class="space-y-2 pb-2">
+             <div class="text-xs font-bold text-amber-600">🔔 รายการแจ้งโอนผ่าน LINE รอยืนยัน</div>
+             ${pendingPays.map(p => `
+               <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex flex-wrap items-center justify-between gap-2">
+                 <div>
+                   <div class="font-bold">โอน ${fmtTHB(p.amount)} (${fmtThaiDate(p.paid_at, true)})</div>
+                   <div class="text-slate-500">${esc(p.note || '')} ${p.bill_id ? '· บิล ' + p.bill_id : ''}</div>
+                 </div>
+                 <div class="flex items-center gap-1.5 shrink-0">
+                   ${p.has_slip ? `<button onclick="viewSlip('${p.id}')" class="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 font-bold cursor-pointer">🖼️ ดูสลิป</button>` : ''}
+                   <button onclick="verifyPayment('${p.id}')" class="h-8 px-3 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">✓ ยืนยัน</button>
+                   <button onclick="rejectPayment('${p.id}')" class="h-8 px-2.5 rounded-lg bg-rose-500 text-white font-bold cursor-pointer">✕ ปฏิเสธ</button>
+                 </div>
+               </div>
+             `).join('')}
+           </div>`
+        : '';
+
+      const billsHtml = bills.length === 0
+        ? `<div class="p-8 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-center text-slate-400">ยังไม่มีประวัติบิลของลูกค้ารายนี้</div>`
+        : bills.map(b => {
+            const paid = Number(b.paid_amount ?? b.amount);
+            const remain = Math.max(0, Number(b.amount) - paid);
+            const pays = (state.payments || []).filter(p => p.bill_id === b.id && p.status === 'verified');
+            return `
+              <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                <div class="flex justify-between items-start gap-2">
+                  <div>
+                    <div class="font-bold text-sm">${b.id} · ${esc(b.pkg_name)}</div>
+                    <div class="text-slate-500">วันที่ ${fmtThaiDate(b.date, true)} · ยอดเต็ม ${fmtTHB(b.amount)}</div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-lg font-bold ${remain === 0 ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300'}">
+                    ${remain === 0 ? '✓ ชำระครบ' : `ค้างชำระ ${fmtTHB(remain)}`}
+                  </span>
+                </div>
+                <div class="text-xs text-slate-500">ชำระแล้ว <strong class="text-blue-600 dark:text-blue-400">${fmtTHB(paid)}</strong> / ${fmtTHB(b.amount)}</div>
+                ${pays.length > 0 ? `<div class="space-y-1 pt-1 border-t border-slate-200 dark:border-slate-700">${pays.map((p, i) => `<div class="flex justify-between items-center text-slate-500"><span>งวดที่ ${i + 1} (${fmtThaiDate(p.paid_at, true)}) ${p.has_slip ? `<button onclick="viewSlip('${p.id}')" class="ml-1 text-blue-600 hover:underline font-semibold cursor-pointer">🖼️ สลิป</button>` : ''}</span><strong>${fmtTHB(p.amount)}</strong></div>`).join('')}</div>` : ''}
+                <div class="flex gap-2 pt-1">
+                  ${remain > 0 ? `<button onclick="addInstallmentPayment('${b.id}', ${remain})" class="h-9 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold cursor-pointer">+ รับชำระเพิ่ม</button>` : ''}
+                  <button onclick="openBill('${b.id}')" class="h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer">ดูใบเสร็จ / PDF</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      document.getElementById('cd-pane-bills').innerHTML = pendingHtml + billsHtml;
     }
 
     function renderFinance() {
