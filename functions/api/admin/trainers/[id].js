@@ -1,4 +1,4 @@
-import { pushLineMessage } from '../../_lib/line.js';
+import { pushLineMessage } from '../../../_lib/line.js';
 
 export async function onRequestPatch({ request, env, params }) {
   const { password, display_name, active, phone } = await request.json();
