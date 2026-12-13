@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PUENFIT — หน้าสมาชิก (เช็กคอร์ส & จองคิว)</title>
   <link rel="icon" type="image/jpeg" href="/logo-icon.jpg" />
+  <link rel="preconnect" href="https://static.line-scdn.net" crossorigin />
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -237,17 +239,8 @@
 
     async function initLiffApp() {
       try {
-        const cfgRes = await fetch('/api/config');
-        const cfg = await cfgRes.json();
-        if (!cfg.liff_id) {
-          document.getElementById('setup-title').textContent = 'ยังไม่ได้ตั้งค่า LINE LIFF ID';
-          document.getElementById('setup-desc').textContent = 'กรุณาเพิ่ม Environment Variable ชื่อ LIFF_ID ใน Cloudflare Pages Settings ก่อนเปิดใช้งานหน้าลูกค้าครับ';
-          showSection('setup');
-          return;
-        }
-
         const isStaffMode = new URLSearchParams(window.location.search).get('mode') === 'staff';
-        await liff.init({ liffId: cfg.liff_id });
+        await liff.init({ liffId: '2013148017-tc7dvoHZ' });
         if (!liff.isLoggedIn()) {
           liff.login({ redirectUri: window.location.href });
           return;

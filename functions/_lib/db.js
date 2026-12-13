@@ -12,6 +12,11 @@ export function thaiNowStr() {
 
 export async function ensureSchema(db) {
   if (schemaReady) return;
+  try {
+    await db.prepare('SELECT reset_otp_attempts FROM trainers LIMIT 1').first();
+    schemaReady = true;
+    return;
+  } catch (_) {}
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS trainers (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, password TEXT NOT NULL, display_name TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'trainer', active INTEGER NOT NULL DEFAULT 1, phone TEXT DEFAULT '', line_user_id TEXT DEFAULT '', reset_otp TEXT DEFAULT '', reset_otp_exp TEXT DEFAULT '', reset_requested_at TEXT DEFAULT '')`),
     db.prepare(`CREATE TABLE IF NOT EXISTS packages (id TEXT PRIMARY KEY, trainer_id TEXT NOT NULL DEFAULT 'tr_default', name TEXT NOT NULL, sessions INTEGER NOT NULL, price INTEGER NOT NULL)`),
