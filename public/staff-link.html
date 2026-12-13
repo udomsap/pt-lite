@@ -55,8 +55,9 @@
       const statusBox = document.getElementById('status-box');
       try {
         const cfg = await fetch('/api/config').then(r => r.json());
-        if (!cfg.liffId) throw new Error('ยังไม่ได้ตั้งค่า LIFF ID ในระบบ');
-        await liff.init({ liffId: cfg.liffId });
+        const liffId = cfg.liff_id || cfg.liffId;
+        if (!liffId) throw new Error('ยังไม่ได้ตั้งค่า LIFF ID ในระบบ');
+        await liff.init({ liffId });
         if (!liff.isLoggedIn()) {
           liff.login({ redirectUri: window.location.href });
           return;
