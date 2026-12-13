@@ -23,6 +23,28 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ ok: true });
   }
 
+  // Copy all slots from body.date to the next 7 days
+  if (body.action === 'copy_7_days' && body.date) {
+    const srcSlots = (await env.DB.prepare('SELECT start_time, end_time, is_open, note FROM availability_slots WHERE date = ?').bind(body.date).all()).results;
+    if (srcSlots.length === 0) return Response.json({ error: 'ยังไม่มีคิวในวันนี้ให้คัดลอก' }, { status: 400 });
+    const baseMs = new Date(`${body.date}T00:00:00Z`).getTime();
+    let count = 0;
+    for (let day = 1; day <= 7; day++) {
+      const targetDate = new Date(baseMs + day * 86400000).toISOString().slice(0, 10);
+      for (let i = 0; i < srcSlots.length; i++) {
+        const s = srcSlots[i];
+        const existing = await env.DB.prepare('SELECT id FROM availability_slots WHERE date = ? AND start_time = ?')
+          .bind(targetDate, s.start_time).first();
+        if (!existing) {
+          await env.DB.prepare('INSERT INTO availability_slots (id, date, start_time, end_time, is_open, note) VALUES (?, ?, ?, ?, ?, ?)')
+            .bind(`av${Date.now()}_${day}_${i}`, targetDate, s.start_time, s.end_time || '', s.is_open, s.note || '').run();
+          count++;
+        }
+      }
+    }
+    return Response.json({ ok: true, copied: count });
+  }
+
   // Bulk add preset times for a date
   if (Array.isArray(body.slots) && body.date) {
     const created = [];

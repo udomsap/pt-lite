@@ -18,6 +18,13 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ error: 'ไม่สามารถยกเลิกนัดหมายนี้ได้' }, { status: 409 });
   }
 
+  // Lock client self-cancel if less than 6 hours before appointment (Thai UTC+7)
+  const apptMs = new Date(`${appt.date}T${appt.time}:00+07:00`).getTime();
+  const diffHours = (apptMs - Date.now()) / 3600000;
+  if (diffHours < 6) {
+    return Response.json({ error: 'เหลือน้อยกว่า 6 ชม. ก่อนถึงเวลานัด ไม่สามารถยกเลิกเองได้ กรุณาทักแชทแจ้งโค้ชโดยตรงครับ' }, { status: 400 });
+  }
+
   await env.DB.prepare("UPDATE appointments SET status = 'cancelled' WHERE id = ?")
     .bind(appointment_id).run();
 

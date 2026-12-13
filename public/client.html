@@ -133,6 +133,18 @@
         <div id="c-appts" class="space-y-2 text-sm"></div>
       </div>
 
+      <!-- Own Training History (#1) -->
+      <div class="space-y-2.5">
+        <div class="text-sm font-bold text-slate-700 dark:text-slate-300">📋 ประวัติการเทรนของฉัน</div>
+        <div id="c-history" class="space-y-2 text-xs"></div>
+      </div>
+
+      <!-- Own Weight Progress (#2) -->
+      <div class="space-y-2.5">
+        <div class="text-sm font-bold text-slate-700 dark:text-slate-300">⚖️ บันทึกน้ำหนักของฉัน</div>
+        <div id="c-weights" class="space-y-2 text-xs"></div>
+      </div>
+
       <!-- Recommended Renewal & Standard Packages -->
       <div class="space-y-2.5">
         <div class="text-sm font-bold text-slate-700 dark:text-slate-300">📦 แพ็คเกจ & ต่อคอร์ส</div>
@@ -312,6 +324,8 @@
         ? `<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-400">ยังไม่มีนัดที่กำลังจะถึง</div>`
         : appts.map(a => {
             const canCancel = a.status === 'requested' || a.status === 'confirmed';
+            const apptMs = new Date(`${a.date}T${a.time}:00+07:00`).getTime();
+            const isTooClose = (apptMs - Date.now()) / 3600000 < 6;
             const borderCol = a.status === 'confirmed' ? 'border-emerald-500' : a.status === 'requested' ? 'border-amber-500' : 'border-slate-300 dark:border-slate-700';
             const statusHtml = a.status === 'confirmed'
               ? `<span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">✓ ยืนยันแล้ว</span>`
@@ -326,10 +340,58 @@
                   <strong>${fmtThaiDate(a.date)} · ${a.time} น.</strong>
                   <div class="mt-0.5">${statusHtml}</div>
                 </div>
-                ${canCancel ? `<button onclick="cancelMyBooking('${a.id}')" class="h-8 px-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 text-xs font-bold cursor-pointer shrink-0">ยกเลิกนัด</button>` : ''}
+                ${canCancel
+                  ? (isTooClose
+                      ? `<span class="px-2.5 py-1 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-500 text-[11px] font-semibold shrink-0">แจ้งโค้ชทางแชท (&lt;6 ชม.)</span>`
+                      : `<button onclick="cancelMyBooking('${a.id}')" class="h-8 px-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 text-xs font-bold cursor-pointer shrink-0">ยกเลิกนัด</button>`)
+                  : ''}
               </div>
             `;
           }).join('');
+
+      // #1 Client Training History
+      const doneAppts = (portalData.appointments || []).filter(a => a.status === 'done').sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+      const histEl = document.getElementById('c-history');
+      if (histEl) {
+        histEl.innerHTML = doneAppts.length === 0
+          ? `<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-slate-400">ยังไม่มีประวัติการเทรน</div>`
+          : doneAppts.slice(0, 10).map((a, idx) => `
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                <div class="font-bold text-slate-900 dark:text-white">ครั้งที่ ${doneAppts.length - idx} · ${fmtThaiDate(a.date)} (${a.time} น.)</div>
+                ${a.workout_log
+                  ? `<div class="p-2 rounded-lg bg-white dark:bg-slate-900 whitespace-pre-line text-slate-600 dark:text-slate-300">🏋️ ${a.workout_log}</div>`
+                  : `<div class="text-slate-400">บันทึกการเทรนเรียบร้อยแล้ว</div>`}
+              </div>
+            `).join('');
+      }
+
+      // #2 Client Weight Logs
+      const wLogs = portalData.weight_logs || [];
+      const wEl = document.getElementById('c-weights');
+      if (wEl) {
+        if (wLogs.length === 0) {
+          wEl.innerHTML = `<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-slate-400">ยังไม่มีบันทึกน้ำหนัก</div>`;
+        } else {
+          const latest = Number(wLogs[0].weight);
+          const first = Number(wLogs[wLogs.length - 1].weight);
+          const diff = Number((latest - first).toFixed(1));
+          const diffTxt = wLogs.length > 1 ? (diff > 0 ? `+${diff} kg` : `${diff} kg`) : 'เริ่มต้น';
+          wEl.innerHTML = `
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <div><div class="text-slate-400">น้ำหนักล่าสุด</div><div class="text-lg font-black text-blue-600 dark:text-blue-400">${latest} kg</div></div>
+              <span class="px-2.5 py-1 rounded-lg font-bold ${diff < 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${diffTxt}</span>
+            </div>
+            <div class="space-y-1">
+              ${wLogs.slice(0, 6).map(w => `
+                <div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex justify-between items-center">
+                  <span class="text-slate-500">${fmtThaiDate(w.date)}${w.note ? ' · ' + w.note : ''}</span>
+                  <strong>${w.weight} kg</strong>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+      }
 
       const bills = portalData.bills || [];
       const totalUnpaid = bills.reduce((s, b) => s + Math.max(0, Number(b.amount) - Number(b.paid_amount ?? b.amount)), 0);

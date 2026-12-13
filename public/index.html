@@ -229,10 +229,11 @@
               </div>
             </div>
 
-            <!-- Bulk Open/Close (Only shown when slots exist) -->
-            <div id="av-bulk-bar" class="hidden flex items-center justify-between pt-1">
+            <!-- Bulk Open/Close & Copy 7 Days (Only shown when slots exist) -->
+            <div id="av-bulk-bar" class="hidden flex flex-wrap items-center justify-between gap-2 pt-1">
               <span class="text-xs font-bold text-slate-500 dark:text-slate-400">รายการคิวของวันนี้</span>
-              <div class="flex items-center gap-1.5 text-xs font-bold">
+              <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+                <button onclick="copyAvail7Days()" class="h-8 px-3 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 cursor-pointer">📋 คัดลอกไป 7 วันถัดไป</button>
                 <button onclick="setDayAvailOpen(true)" class="h-8 px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 cursor-pointer">เปิดทั้งหมด</button>
                 <button onclick="setDayAvailOpen(false)" class="h-8 px-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 cursor-pointer">ปิดทั้งวัน</button>
               </div>
@@ -316,6 +317,14 @@
 
         <!-- ==================== VIEW 5: FINANCE & SLIP VERIFICATION ==================== -->
         <section id="view-finance" class="hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs">
+              <select id="fin-month-filter" onchange="renderFinance()" class="h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold cursor-pointer">
+                <option value="all">ทุกเดือน / ทั้งหมด</option>
+              </select>
+            </div>
+            <button onclick="exportFinanceCSV()" class="h-9 px-4 rounded-xl bg-[#162544] hover:bg-[#1e325c] text-white text-xs font-bold cursor-pointer">📥 Export CSV (Excel)</button>
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
               <div class="text-xs text-slate-500 dark:text-slate-400">รายรับที่ชำระแล้วทั้งหมด</div>
@@ -412,16 +421,18 @@
         </div>
       </div>
 
-      <!-- 3 Clean Tabs -->
-      <div class="px-5 pt-3 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex gap-1">
-        <button onclick="switchClientDetailTab('info')" id="cd-tab-info" class="px-3.5 py-2 rounded-t-xl font-bold border-b-2 border-[#F26522] text-[#F26522] cursor-pointer">👤 ข้อมูลลูกค้า</button>
-        <button onclick="switchClientDetailTab('history')" id="cd-tab-history" class="px-3.5 py-2 rounded-t-xl font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">📋 ประวัติเทรน</button>
-        <button onclick="switchClientDetailTab('bills')" id="cd-tab-bills" class="px-3.5 py-2 rounded-t-xl font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">🧾 บิล & ชำระเงิน</button>
+      <!-- 4 Clean Tabs -->
+      <div class="px-5 pt-3 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex gap-1 overflow-x-auto whitespace-nowrap">
+        <button onclick="switchClientDetailTab('info')" id="cd-tab-info" class="px-3 py-2 rounded-t-xl font-bold border-b-2 border-[#F26522] text-[#F26522] cursor-pointer">👤 ข้อมูล</button>
+        <button onclick="switchClientDetailTab('weight')" id="cd-tab-weight" class="px-3 py-2 rounded-t-xl font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">⚖️ น้ำหนัก</button>
+        <button onclick="switchClientDetailTab('history')" id="cd-tab-history" class="px-3 py-2 rounded-t-xl font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">📋 ประวัติเทรน</button>
+        <button onclick="switchClientDetailTab('bills')" id="cd-tab-bills" class="px-3 py-2 rounded-t-xl font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">🧾 บิล & ชำระเงิน</button>
       </div>
 
       <!-- Tab Body -->
       <div class="p-5 overflow-y-auto flex-1 space-y-4">
         <div id="cd-pane-info" class="space-y-4"></div>
+        <div id="cd-pane-weight" class="hidden space-y-3"></div>
         <div id="cd-pane-history" class="hidden space-y-3"></div>
         <div id="cd-pane-bills" class="hidden space-y-3"></div>
       </div>
@@ -942,6 +953,18 @@
       showToast(isOpen ? 'เปิดรับคิวทั้งหมดของวันนี้แล้ว' : 'ปิดรับคิวทั้งวันเรียบร้อย');
     }
 
+    async function copyAvail7Days() {
+      if (!confirm(`คัดลอกคิวว่างของวันที่ ${fmtThaiDate(selectedDate, true)} ไปยัง 7 วันถัดไปใช่ไหมครับ?`)) return;
+      const res = await apiFetch('/api/availability', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'copy_7_days', date: selectedDate })
+      });
+      const d = await res.json();
+      if (!res.ok) { showToast(d.error || 'คัดลอกไม่สำเร็จ'); return; }
+      await loadState();
+      showToast(`คัดลอกคิวว่างเพิ่ม ${d.copied || 0} คิวไป 7 วันถัดไปเรียบร้อย!`);
+    }
+
     async function toggleAvailSlot(id, nextOpen) {
       const target = (state.availability || []).find(s => s.id === id);
       if (target) { target.is_open = nextOpen; renderAvailability(); }
@@ -1220,14 +1243,14 @@
 
     function switchClientDetailTab(tab) {
       activeClientDetailTab = tab;
-      ['info', 'history', 'bills'].forEach(t => {
+      ['info', 'weight', 'history', 'bills'].forEach(t => {
         const pane = document.getElementById('cd-pane-' + t);
         const btn = document.getElementById('cd-tab-' + t);
         if (pane) pane.classList.toggle('hidden', t !== tab);
         if (btn) {
           btn.className = t === tab
-            ? 'px-3.5 py-2 rounded-t-xl font-bold border-b-2 border-[#F26522] text-[#F26522] cursor-pointer'
-            : 'px-3.5 py-2 rounded-t-xl font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer';
+            ? 'px-3 py-2 rounded-t-xl font-bold border-b-2 border-[#F26522] text-[#F26522] cursor-pointer'
+            : 'px-3 py-2 rounded-t-xl font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer';
         }
       });
     }
@@ -1346,11 +1369,73 @@
           }).join('');
 
       document.getElementById('cd-pane-bills').innerHTML = pendingHtml + billsHtml;
+
+      // Tab 2: Weight Log (#2)
+      const wLogs = (state.weight_logs || []).filter(w => w.client_id === cid);
+      document.getElementById('cd-tab-weight').textContent = `⚖️ น้ำหนัก (${wLogs.length})`;
+      const latestW = wLogs[0] ? Number(wLogs[0].weight) : null;
+      const firstW = wLogs.length > 1 ? Number(wLogs[wLogs.length - 1].weight) : null;
+      const diffW = (latestW !== null && firstW !== null) ? Number((latestW - firstW).toFixed(1)) : null;
+      document.getElementById('cd-pane-weight').innerHTML = `
+        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
+          <div class="font-bold text-slate-700 dark:text-slate-200">บันทึกน้ำหนักใหม่</div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="wl-date" type="date" value="${todayISO()}" class="h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+            <input id="wl-weight" type="number" step="0.1" placeholder="น้ำหนัก (kg) เช่น 68.5" class="h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold" />
+          </div>
+          <div class="flex gap-2">
+            <input id="wl-note" type="text" placeholder="โน้ตสั้นๆ (ไม่บังคับ)" class="flex-1 h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+            <button onclick="addClientWeight('${cid}')" class="h-9 px-4 rounded-lg bg-[#F26522] text-white font-bold cursor-pointer shrink-0">+ บันทึก</button>
+          </div>
+        </div>
+        ${latestW !== null ? `<div class="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 flex justify-between items-center"><span>น้ำหนักล่าสุด: <strong class="text-base text-blue-600 dark:text-blue-400">${latestW} kg</strong></span>${diffW !== null ? `<span class="font-bold ${diffW < 0 ? 'text-emerald-600' : 'text-slate-500'}">เปลี่ยนแปลง ${diffW > 0 ? '+' + diffW : diffW} kg</span>` : ''}</div>` : ''}
+        <div class="space-y-1.5">
+          ${wLogs.length === 0
+            ? `<div class="p-6 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-center text-slate-400">ยังไม่มีประวัติการบันทึกน้ำหนัก</div>`
+            : wLogs.map(w => `
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+                  <div><strong>${w.weight} kg</strong> · <span class="text-slate-500">${fmtThaiDate(w.date, true)}</span>${w.note ? `<div class="text-slate-400">${esc(w.note)}</div>` : ''}</div>
+                  <button onclick="deleteClientWeight('${w.id}')" class="text-slate-400 hover:text-rose-500 cursor-pointer">✕</button>
+                </div>
+              `).join('')}
+        </div>
+      `;
+    }
+
+    async function addClientWeight(cid) {
+      const date = document.getElementById('wl-date').value || todayISO();
+      const weight = document.getElementById('wl-weight').value;
+      const note = document.getElementById('wl-note').value.trim();
+      if (!weight || Number(weight) <= 0) { showToast('กรุณากรอกน้ำหนัก (kg)'); return; }
+      await apiFetch('/api/weights', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: cid, date, weight: Number(weight), note })
+      });
+      await loadState();
+      showToast('บันทึกน้ำหนักเรียบร้อย');
+    }
+    async function deleteClientWeight(id) {
+      await apiFetch(`/api/weights?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      await loadState();
+      showToast('ลบบันทึกน้ำหนักแล้ว');
     }
 
     function renderFinance() {
-      const paidTotal = state.bills.reduce((s, b) => s + Number(b.paid_amount ?? b.amount), 0);
-      const unpaidTotal = state.bills.reduce((s, b) => s + Math.max(0, Number(b.amount) - Number(b.paid_amount ?? b.amount)), 0);
+      const mSel = document.getElementById('fin-month-filter');
+      if (mSel) {
+        const months = [...new Set(state.bills.map(b => (b.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
+        const prev = mSel.value || 'all';
+        mSel.innerHTML = '<option value="all">ทุกเดือน / ทั้งหมด</option>' +
+          months.map(ym => {
+            const [y, m] = ym.split('-').map(Number);
+            return `<option value="${ym}">${thaiMonths[m - 1]} ${y + 543}</option>`;
+          }).join('');
+        mSel.value = months.includes(prev) ? prev : 'all';
+      }
+      const selMonth = mSel ? mSel.value : 'all';
+      const filteredBills = selMonth === 'all' ? state.bills : state.bills.filter(b => (b.date || '').startsWith(selMonth));
+      const paidTotal = filteredBills.reduce((s, b) => s + Number(b.paid_amount ?? b.amount), 0);
+      const unpaidTotal = filteredBills.reduce((s, b) => s + Math.max(0, Number(b.amount) - Number(b.paid_amount ?? b.amount)), 0);
       const pendingPays = (state.payments || []).filter(p => p.status === 'pending');
       const pEl = document.getElementById('fin-paid-total'); if (pEl) pEl.textContent = fmtTHB(paidTotal);
       const uEl = document.getElementById('fin-unpaid-total'); if (uEl) uEl.textContent = fmtTHB(unpaidTotal);
@@ -1378,7 +1463,7 @@
             }).join('');
       }
 
-      const unpaidBills = state.bills.filter(b => Number(b.paid_amount ?? b.amount) < Number(b.amount));
+      const unpaidBills = filteredBills.filter(b => Number(b.paid_amount ?? b.amount) < Number(b.amount));
       const uList = document.getElementById('fin-unpaid-list');
       if (uList) {
         uList.innerHTML = unpaidBills.length === 0
@@ -1696,6 +1781,27 @@
       });
       await loadState();
       showToast('บันทึกยอดชำระเพิ่มเรียบร้อย');
+    }
+
+    function exportFinanceCSV() {
+      const mSel = document.getElementById('fin-month-filter');
+      const selMonth = mSel ? mSel.value : 'all';
+      const rows = selMonth === 'all' ? state.bills : state.bills.filter(b => (b.date || '').startsWith(selMonth));
+      const header = ['เลขที่บิล', 'วันที่', 'ชื่อลูกค้า', 'แพ็คเกจ', 'ยอดเต็ม', 'ชำระแล้ว', 'ค้างชำระ', 'สถานะ'];
+      const lines = [header.join(',')].concat(rows.map(b => {
+        const c = getClient(b.client_id);
+        const paid = Number(b.paid_amount ?? b.amount);
+        const rem = Math.max(0, Number(b.amount) - paid);
+        return [b.id, b.date, `"${(c ? c.name : '-').replace(/"/g, '""')}"`, `"${(b.pkg_name || '').replace(/"/g, '""')}"`, b.amount, paid, rem, rem === 0 ? 'ชำระครบ' : 'ค้างชำระ'].join(',');
+      }));
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `puenfit-finance-${selMonth}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('ดาวน์โหลดไฟล์ CSV เรียบร้อย');
     }
 
     async function verifyPayment(payId) {
